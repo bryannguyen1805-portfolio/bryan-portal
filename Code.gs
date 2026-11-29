@@ -34,13 +34,13 @@ const USERS_HEADERS = ["email", "name", "role", "pin", "active", "deleted_at", "
 const USER_DATA_SHEETS = ["Merchants", "Stakeholders", "Projects", "Tasks", "Meetings", "Folders", "Onboarding"];
 
 const USER_SHEET_SCHEMAS = {
-  Merchants: ["id", "name", "brand_name", "tax_code", "alias", "industry", "expected_gmv", "avatar_letter", "color", "logo_url", "contract_expiry_date", "contract_status", "owner_email", "updated_at"],
+  Merchants: ["id", "name", "brand_name", "tax_code", "alias", "industry", "expected_gmv", "avatar_letter", "color", "logo_url", "contract_expiry_date", "contract_status", "commercial_spec_json", "shared_with", "owner_email", "updated_at"],
   Stakeholders: ["id", "merchant_id", "name", "role", "phone", "email", "group", "owner_email", "updated_at"],
   Projects: ["id", "merchant_id", "title", "stage", "due_date", "progress", "milestone_name", "is_blocked", "blocker_reason", "blocker_owner", "gate_step", "is_archived", "notes_json", "owner_email", "updated_at"],
-  Tasks: ["id", "type", "project_id", "title", "pic", "stage", "priority", "due_date", "reminder_minutes", "notify_channels", "is_overdue", "completed_at", "owner_email", "updated_at"],
-  Meetings: ["id", "date", "time", "title", "partner", "attendees", "reminder_minutes", "notify_channels", "gcal_event_id", "owner_email", "updated_at"],
+  Tasks: ["id", "type", "project_id", "title", "pic", "ball_in_court", "subtasks_json", "meeting_id", "onboarding_id", "stage", "priority", "due_date", "reminder_minutes", "notify_channels", "is_overdue", "completed_at", "owner_email", "updated_at"],
+  Meetings: ["id", "date", "time", "title", "partner", "attendees", "meeting_type", "meeting_url", "mom_notes", "reminder_minutes", "notify_channels", "gcal_event_id", "owner_email", "updated_at"],
   Folders: ["id", "merchant_id", "title", "file_name", "path", "note", "action_label", "badge", "owner_email", "updated_at"],
-  Onboarding: ["id", "merchant_name", "brand_name", "tax_code", "industry", "contact_name", "vetting_status", "vetting_done_ids_json", "channel", "total_steps", "graduated", "linked_merchant_id", "project_start_date", "tasks_json", "owner_email", "updated_at"]
+  Onboarding: ["id", "merchant_name", "brand_name", "tax_code", "industry", "contact_name", "vetting_status", "vetting_done_ids_json", "channel", "total_steps", "graduated", "linked_merchant_id", "project_start_date", "tasks_json", "email_meta_json", "current_stage", "progress_rate", "completed_steps", "sla_paused_at", "sla_paused_reason", "sla_pause_owner", "owner_email", "updated_at"]
 };
 
 function getCachedUsers(ss) {
@@ -366,7 +366,7 @@ function syncTwoWayGoogleCalendar(ss, ownerEmail) {
     }
   }
 
-  upsertOwnerRowsToSheet(ss, "Meetings", ["id", "date", "time", "title", "partner", "attendees", "gcal_event_id", "owner_email", "updated_at"], ownerEmail, merged);
+  upsertOwnerRowsToSheet(ss, "Meetings", USER_SHEET_SCHEMAS.Meetings, ownerEmail, merged);
   return merged;
 }
 
@@ -402,6 +402,13 @@ function buildUserIcsFeed(userEmail, meetings, projects, tasks) {
     }
     lines.push("SUMMARY:" + esc(m.title));
     if (m.partner) lines.push("LOCATION:" + esc(m.partner));
+    if (m.meeting_url) lines.push("URL:" + esc(m.meeting_url));
+    if (m.meeting_url || m.mom_notes) {
+      const descParts = [];
+      if (m.meeting_url) descParts.push("Link họp: " + m.meeting_url);
+      if (m.mom_notes) descParts.push("Biên bản:\n" + m.mom_notes);
+      lines.push("DESCRIPTION:" + esc(descParts.join("\n\n")));
+    }
     const remMin = Number(m.reminder_minutes);
     if (!isNaN(remMin) && m.reminder_minutes !== "none" && m.reminder_minutes !== "") {
       lines.push("BEGIN:VALARM");
@@ -669,38 +676,81 @@ function doGet(e) {
       return resJSON({ success: true, meetings: mergedMeetings, message: "Đã đồng bộ lịch 2 chiều với Google Calendar!" });
     }
 
+    const ownMerchants = filterByOwner(getSheetRowsAsObjects(userSs, "Merchants"), userEmail).map(m => {
+      if (m.commercial_spec_json) {
+        try { m.commercial_spec = JSON.parse(m.commercial_spec_json); } catch (err) { m.commercial_spec = {}; }
+      }
+      return m;
+    });
+    const ownStakeholders = filterByOwner(getSheetRowsAsObjects(userSs, "Stakeholders"), userEmail);
+    const ownProjects = filterByOwner(getSheetRowsAsObjects(userSs, "Projects"), userEmail).map(p => {
+      p.is_blocked = String(p.is_blocked).toUpperCase() === "TRUE" || p.is_blocked === true;
+      p.is_archived = String(p.is_archived).toUpperCase() === "TRUE" || p.is_archived === true;
+      p.progress = Number(p.progress || 0);
+      if (p.notes_json) {
+        try { p.notes = JSON.parse(p.notes_json); } catch (err) { p.notes = []; }
+      }
+      return p;
+    });
+    const ownTasks = filterByOwner(getSheetRowsAsObjects(userSs, "Tasks"), userEmail).map(t => {
+      t.is_overdue = String(t.is_overdue).toUpperCase() === "TRUE" || t.is_overdue === true;
+      if (t.subtasks_json) {
+        try { t.subtasks = JSON.parse(t.subtasks_json); } catch (err) { t.subtasks = []; }
+      }
+      return t;
+    });
+    const ownFolders = filterByOwner(getSheetRowsAsObjects(userSs, "Folders"), userEmail);
+
+    // Gộp chuỗi đối tác được chia sẻ trong team Omni (Shared_Chains trên Master Sheet)
+    const ownMerchantIds = {};
+    ownMerchants.forEach(m => { ownMerchantIds[m.id] = true; });
+    getSheetRowsAsObjects(ss, "Shared_Chains").forEach(sc => {
+      const scOwner = String(sc.owner_email || "").trim().toLowerCase();
+      const sharedList = String(sc.shared_with || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
+      const canView = scOwner !== userEmail && (sharedList.includes(userEmail) || verifiedUser.role === "ADMIN");
+      if (!canView || !sc.id || ownMerchantIds[sc.id]) return;
+      try {
+        const mObj = JSON.parse(sc.merchant_json || "{}");
+        if (mObj && mObj.id) {
+          mObj._shared = true;
+          mObj._shared_owner = scOwner;
+          ownMerchants.push(mObj);
+          ownMerchantIds[mObj.id] = true;
+          (JSON.parse(sc.projects_json || "[]") || []).forEach(p => { p._shared = true; ownProjects.push(p); });
+          (JSON.parse(sc.tasks_json || "[]") || []).forEach(t => { t._shared = true; ownTasks.push(t); });
+          (JSON.parse(sc.stakeholders_json || "[]") || []).forEach(s => { s._shared = true; ownStakeholders.push(s); });
+          (JSON.parse(sc.folders_json || "[]") || []).forEach(f => { f._shared = true; ownFolders.push(f); });
+        }
+      } catch (err) {}
+    });
+
     const payload = {
       success: true,
       user: verifiedUser,
       sheet_id: userWorkspace.sheetId,
-      merchants: filterByOwner(getSheetRowsAsObjects(userSs, "Merchants"), userEmail),
-      stakeholders: filterByOwner(getSheetRowsAsObjects(userSs, "Stakeholders"), userEmail),
-      projects: filterByOwner(getSheetRowsAsObjects(userSs, "Projects"), userEmail).map(p => {
-        p.is_blocked = String(p.is_blocked).toUpperCase() === "TRUE" || p.is_blocked === true;
-        p.is_archived = String(p.is_archived).toUpperCase() === "TRUE" || p.is_archived === true;
-        p.progress = Number(p.progress || 0);
-        if (p.notes_json) {
-          try { p.notes = JSON.parse(p.notes_json); } catch (err) { p.notes = []; }
-        }
-        return p;
-      }),
-      tasks: filterByOwner(getSheetRowsAsObjects(userSs, "Tasks"), userEmail).map(t => {
-        t.is_overdue = String(t.is_overdue).toUpperCase() === "TRUE" || t.is_overdue === true;
-        return t;
-      }),
+      merchants: ownMerchants,
+      stakeholders: ownStakeholders,
+      projects: ownProjects,
+      tasks: ownTasks,
       meetings: filterByOwner(getSheetRowsAsObjects(userSs, "Meetings"), userEmail),
-      folders: filterByOwner(getSheetRowsAsObjects(userSs, "Folders"), userEmail),
+      folders: ownFolders,
       onboarding: filterByOwner(getSheetRowsAsObjects(userSs, "Onboarding"), userEmail).map(ob => {
         ob.graduated = String(ob.graduated).toUpperCase() === "TRUE" || ob.graduated === true;
         ob.total_steps = Number(ob.total_steps || 18);
+        ob.progress_rate = Number(ob.progress_rate || 0);
+        ob.completed_steps = Number(ob.completed_steps || 0);
         if (ob.tasks_json) {
           try { ob.tasks = JSON.parse(ob.tasks_json); } catch (err) { ob.tasks = []; }
         }
         if (ob.vetting_done_ids_json) {
           try { ob.vetting_done_ids = JSON.parse(ob.vetting_done_ids_json); } catch (err) { ob.vetting_done_ids = []; }
         }
+        if (ob.email_meta_json) {
+          try { ob.email_meta = JSON.parse(ob.email_meta_json); } catch (err) { ob.email_meta = {}; }
+        }
         return ob;
       }),
+      mcc_master: getSheetRowsAsObjects(ss, "MCC_Master"),
       timestamp: new Date().toISOString()
     };
 
@@ -899,20 +949,61 @@ function doPost(e) {
 
     if (action === "SYNC_FULL_STATE") {
       const userSs = getOrCreateUserWorkspaceSpreadsheet(ss, ownerEmail, verifiedUser.name).userSs;
+      const ownOnly = (arr) => (arr || []).filter(item => !item._shared);
       if (Array.isArray(body.merchants)) {
-        upsertOwnerRowsToSheet(userSs, "Merchants", USER_SHEET_SCHEMAS.Merchants, ownerEmail, body.merchants);
+        const ownMerchants = ownOnly(body.merchants);
+        upsertOwnerRowsToSheet(userSs, "Merchants", USER_SHEET_SCHEMAS.Merchants, ownerEmail,
+          ownMerchants.map(m => ({
+            ...m,
+            commercial_spec_json: JSON.stringify(m.commercial_spec || {}),
+            shared_with: m.shared_with || ""
+          }))
+        );
+        // Cập nhật Shared_Chains trên Master Sheet cho các chuỗi có gắn shared_with
+        const sharedMerchants = ownMerchants.filter(m => String(m.shared_with || "").trim());
+        const scHeaders = ["id", "merchant_json", "projects_json", "tasks_json", "stakeholders_json", "folders_json", "shared_with", "owner_email", "updated_at"];
+        const ownProjects = ownOnly(body.projects);
+        const ownTasks = ownOnly(body.tasks);
+        const ownStakeholders = ownOnly(body.stakeholders);
+        const ownFolders = ownOnly(body.folders);
+        const scRows = sharedMerchants.map(m => {
+          const mProjs = ownProjects.filter(p => p.merchant_id === m.id);
+          const pIds = {};
+          mProjs.forEach(p => { pIds[p.id] = true; });
+          return {
+            id: m.id,
+            merchant_json: JSON.stringify(m),
+            projects_json: JSON.stringify(mProjs),
+            tasks_json: JSON.stringify(ownTasks.filter(t => pIds[t.project_id])),
+            stakeholders_json: JSON.stringify(ownStakeholders.filter(s => s.merchant_id === m.id)),
+            folders_json: JSON.stringify(ownFolders.filter(f => f.merchant_id === m.id)),
+            shared_with: String(m.shared_with || "").trim().toLowerCase(),
+            owner_email: ownerEmail,
+            updated_at: nowIso
+          };
+        });
+        if (scRows.length > 0 || ss.getSheetByName("Shared_Chains")) {
+          upsertOwnerRowsToSheet(ss, "Shared_Chains", scHeaders, ownerEmail, scRows);
+        }
       }
       if (Array.isArray(body.stakeholders)) {
-        upsertOwnerRowsToSheet(userSs, "Stakeholders", USER_SHEET_SCHEMAS.Stakeholders, ownerEmail, body.stakeholders);
+        upsertOwnerRowsToSheet(userSs, "Stakeholders", USER_SHEET_SCHEMAS.Stakeholders, ownerEmail, ownOnly(body.stakeholders));
       }
       if (Array.isArray(body.projects)) {
         upsertOwnerRowsToSheet(userSs, "Projects", USER_SHEET_SCHEMAS.Projects, ownerEmail,
-          body.projects.map(p => ({ ...p, is_blocked: p.is_blocked ? "TRUE" : "FALSE", is_archived: p.is_archived ? "TRUE" : "FALSE", notes_json: JSON.stringify(p.notes || []) }))
+          ownOnly(body.projects).map(p => ({ ...p, is_blocked: p.is_blocked ? "TRUE" : "FALSE", is_archived: p.is_archived ? "TRUE" : "FALSE", notes_json: JSON.stringify(p.notes || []) }))
         );
       }
       if (Array.isArray(body.tasks)) {
         upsertOwnerRowsToSheet(userSs, "Tasks", USER_SHEET_SCHEMAS.Tasks, ownerEmail,
-          body.tasks.map(t => ({ ...t, is_overdue: t.is_overdue ? "TRUE" : "FALSE" }))
+          ownOnly(body.tasks).map(t => ({
+            ...t,
+            is_overdue: t.is_overdue ? "TRUE" : "FALSE",
+            ball_in_court: t.ball_in_court || "INTERNAL",
+            subtasks_json: JSON.stringify(t.subtasks || []),
+            meeting_id: t.meeting_id || "",
+            onboarding_id: t.onboarding_id || ""
+          }))
         );
       }
       if (Array.isArray(body.meetings)) {
@@ -920,7 +1011,7 @@ function doPost(e) {
         upsertOwnerRowsToSheet(userSs, "Meetings", USER_SHEET_SCHEMAS.Meetings, ownerEmail, syncedMeetings);
       }
       if (Array.isArray(body.folders)) {
-        upsertOwnerRowsToSheet(userSs, "Folders", USER_SHEET_SCHEMAS.Folders, ownerEmail, body.folders);
+        upsertOwnerRowsToSheet(userSs, "Folders", USER_SHEET_SCHEMAS.Folders, ownerEmail, ownOnly(body.folders));
       }
       if (Array.isArray(body.onboarding)) {
         upsertOwnerRowsToSheet(userSs, "Onboarding", USER_SHEET_SCHEMAS.Onboarding, ownerEmail,
@@ -928,7 +1019,14 @@ function doPost(e) {
             ...o,
             graduated: o.graduated ? "TRUE" : "FALSE",
             tasks_json: JSON.stringify(o.tasks || []),
-            vetting_done_ids_json: JSON.stringify(o.vetting_done_ids || [])
+            vetting_done_ids_json: JSON.stringify(o.vetting_done_ids || []),
+            email_meta_json: JSON.stringify(o.email_meta || {}),
+            current_stage: o.current_stage || "",
+            progress_rate: o.progress_rate || 0,
+            completed_steps: o.completed_steps || 0,
+            sla_paused_at: o.sla_paused_at || "",
+            sla_paused_reason: o.sla_paused_reason || "",
+            sla_pause_owner: o.sla_pause_owner || ""
           }))
         );
       }
@@ -987,6 +1085,32 @@ function doPost(e) {
         ownerEmail, nowIso
       ]);
       return resJSON({ success: true, id: newId, message: "Đã ghi đầu việc vào Google Sheet riêng" });
+    }
+
+    if (action === "UPSERT_CUSTOM_MCC") {
+      const rec = body.record || {};
+      const code = String(rec.c || "").replace(/\D/g, "").slice(0, 4);
+      const desc = String(rec.d || "").trim();
+      if (code.length !== 4 || !desc) {
+        return resJSON({ success: false, message: "Thiếu mã MCC 4 số hoặc mô tả dịch vụ." });
+      }
+      const headers = ["c", "m", "co", "s", "d", "precedent", "updated_by", "updated_at"];
+      let sheet = ss.getSheetByName("MCC_Master");
+      if (!sheet) {
+        sheet = ss.insertSheet("MCC_Master");
+        sheet.appendRow(headers);
+      }
+      sheet.appendRow([
+        code,
+        String(rec.m || "MCC Bổ Sung").trim(),
+        String(rec.co || "Đối tác nội bộ").trim(),
+        String(rec.s || "Khác").trim(),
+        desc,
+        String(rec.precedent || "").trim(),
+        ownerEmail,
+        nowIso
+      ]);
+      return resJSON({ success: true, message: "Đã lưu MCC " + code + " vào MCC_Master dùng chung!" });
     }
 
     if (action === "UPDATE_BLOCKER") {
@@ -1215,6 +1339,47 @@ function sendFcmNotificationToTokens_(fcmUrl, accessToken, tokens, title, body, 
   });
 }
 
+function collectMultiTenantRowsForOwners_(masterSs, ownerEmails) {
+  const uniqueOwners = Array.from(new Set((ownerEmails || []).map(e => String(e || "").trim().toLowerCase()).filter(Boolean)));
+  const users = getCachedUsers(masterSs);
+  const sheetIdByEmail = {};
+  users.forEach(u => {
+    const em = String(u.email || "").trim().toLowerCase();
+    const sid = String(u.sheet_id || "").trim();
+    if (em && sid) sheetIdByEmail[em] = sid;
+  });
+
+  const ssById = {};
+  ssById[SPREADSHEET_ID] = masterSs;
+
+  const taskRows = [];
+  const projectRows = [];
+  const merchantRows = [];
+  const meetingRows = [];
+
+  const readFromSs = (targetSs, filterEmail) => {
+    taskRows.push(...filterByOwner(getSheetRowsAsObjects(targetSs, "Tasks"), filterEmail));
+    projectRows.push(...filterByOwner(getSheetRowsAsObjects(targetSs, "Projects"), filterEmail));
+    merchantRows.push(...filterByOwner(getSheetRowsAsObjects(targetSs, "Merchants"), filterEmail));
+    meetingRows.push(...filterByOwner(getSheetRowsAsObjects(targetSs, "Meetings"), filterEmail));
+  };
+
+  uniqueOwners.forEach(em => {
+    const sid = sheetIdByEmail[em];
+    if (sid) {
+      try {
+        const userSs = ssById[sid] || SpreadsheetApp.openById(sid);
+        ssById[sid] = userSs;
+        readFromSs(userSs, em);
+        return;
+      } catch (e) {}
+    }
+    readFromSs(masterSs, em);
+  });
+
+  return { taskRows, projectRows, merchantRows, meetingRows };
+}
+
 function sendDailyDeadlineFcmPush() {
   const saRaw = PropertiesService.getScriptProperties().getProperty("FCM_SERVICE_ACCOUNT_JSON");
   if (!saRaw) throw new Error("Chưa cấu hình FCM_SERVICE_ACCOUNT_JSON trong Script Properties.");
@@ -1225,10 +1390,10 @@ function sendDailyDeadlineFcmPush() {
   const tokenRows = getSheetRowsAsObjects(ss, "PushTokens");
   if (!tokenRows.length) return;
 
-  const taskRows = getSheetRowsAsObjects(ss, "Tasks");
-  const projectRows = getSheetRowsAsObjects(ss, "Projects");
-  const merchantRows = getSheetRowsAsObjects(ss, "Merchants");
-  const meetingRows = getSheetRowsAsObjects(ss, "Meetings");
+  const { taskRows, projectRows, merchantRows, meetingRows } = collectMultiTenantRowsForOwners_(
+    ss,
+    tokenRows.map(r => r.owner_email)
+  );
 
   const todayIso = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
   const todayMs = new Date(todayIso + "T00:00:00").getTime();
@@ -1298,10 +1463,10 @@ function checkAndSendUpcomingFcmPush() {
   const tokenRows = getSheetRowsAsObjects(ss, "PushTokens");
   if (!tokenRows.length) return;
 
-  const taskRows = getSheetRowsAsObjects(ss, "Tasks");
-  const projectRows = getSheetRowsAsObjects(ss, "Projects");
-  const merchantRows = getSheetRowsAsObjects(ss, "Merchants");
-  const meetingRows = getSheetRowsAsObjects(ss, "Meetings");
+  const { taskRows, projectRows, merchantRows, meetingRows } = collectMultiTenantRowsForOwners_(
+    ss,
+    tokenRows.map(r => r.owner_email)
+  );
 
   const props = PropertiesService.getScriptProperties();
   const sentMap = JSON.parse(props.getProperty("FCM_SENT_ALERTS_LOG") || "{}");
@@ -1342,7 +1507,9 @@ function checkAndSendUpcomingFcmPush() {
     if (!mTimeMatch) return;
     const startMinutes = parseInt(mTimeMatch[1], 10) * 60 + parseInt(mTimeMatch[2], 10);
     const diffMins = startMinutes - nowMinutes;
-    const leadMins = Number(mt.remind_before_mins || 15);
+    const rawRem = mt.reminder_minutes !== undefined && mt.reminder_minutes !== "" ? mt.reminder_minutes : mt.remind_before_mins;
+    if (String(rawRem).toLowerCase() === "none") return;
+    const leadMins = Number(rawRem !== undefined && rawRem !== "" ? rawRem : 15);
     if (diffMins >= 0 && diffMins <= leadMins) {
       pushOnce(
         mt.owner_email,

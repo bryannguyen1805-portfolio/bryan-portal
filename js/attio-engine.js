@@ -22,30 +22,54 @@ function normalizeViText(str) {
     .trim();
 }
 
-// Từ điển NLP Aliases cho quy trình 18 bước Payoo B2B (Mục 3 Đặc tả Attio)
-const ATTIO_STEP_NLP_ALIASES = {
-  1: ["b1", "hop dong", "lam hop dong", "phu luc"],
-  2: ["b2", "trinh cms", "cms"],
-  3: ["b3", "tbp duyet", "nho tbp duyet", "truong bo phan"],
-  4: ["b4", "dua noi dung tbp duyet", "cap nhat tbp", "up lai cms", "2 ban pdf"],
-  5: ["b5", "fc duyet", "tai chinh duyet", "mail team core"],
-  6: ["b6", "lc duyet", "phap che duyet"],
-  7: ["b7", "bgd", "gui bgd", "giam doc ky", "dong moc"],
-  8: ["b8", "gui doi tac", "ban giao hop dong"],
-  9: ["b9", "bm03", "gui asm"],
-  10: ["b10", "request cau hinh", "cau hinh cong", "xin thong so"],
-  11: ["b11", "tai khoan", "mat khau", "cai dat tk", "lap dat tbtt"],
-  12: ["b12", "mail core", "core go live", "go live shopid"],
-  13: ["b13", "phi dich vu so", "bieu phi"],
-  14: ["b14", "asm cau hinh pos", "tid", "mid", "phi tra gop"],
-  15: ["b15", "devops", "mo ip", "whitelist", "mapping"],
-  16: ["b16", "bm01", "bien ban tra", "ky nhay asm"],
-  17: ["b17", "training", "quet thu", "test pos", "request training"],
-  18: ["b18", "scan hop dong", "luu hop dong", "ban scan"]
+// Từ điển NLP Aliases theo semantic step_key (khớp chuẩn cho cả 4 kênh POS / POS_PAYLINK / POS_PGW / PGW)
+const ATTIO_KEY_NLP_ALIASES = {
+  MAKE_CONTRACT:   ["hop dong", "lam hop dong", "phu luc"],
+  SUBMIT_CMS:      ["trinh cms", "cms"],
+  TBP_APPROVE:     ["tbp duyet", "nho tbp duyet", "truong bo phan"],
+  UPLOAD_PDF:      ["dua noi dung tbp duyet", "cap nhat tbp", "up lai cms", "2 ban pdf"],
+  CORE_INTRO:      ["gioi thieu doi tac", "mail team core gioi thieu"],
+  FC_APPROVE:      ["fc duyet", "tai chinh duyet"],
+  LC_APPROVE:      ["lc duyet", "phap che duyet"],
+  BGD_SIGN:        ["bgd", "gui bgd", "giam doc ky", "dong moc"],
+  SEND_PARTNER:    ["gui doi tac", "ban giao hop dong"],
+  PGW_UAT:         ["nghiem thu pgw", "uat pgw"],
+  BM03_POS:        ["bm03", "bm 03", "gui asm", "cap may smartpos"],
+  CONFIG_REQUEST:  ["request cau hinh", "cau hinh cong", "xin thong so"],
+  SETUP_ACCOUNT:   ["tai khoan", "mat khau", "cai dat tk", "lap dat tbtt"],
+  CORE_GOLIVE:     ["mail core", "core go live", "go live shopid"],
+  SERVICE_FEE_5:   ["phi dich vu so", "bieu phi"],
+  ASM_INSTALLMENT: ["asm cau hinh pos", "phi tra gop"],
+  DEVOPS_MAPPING:  ["devops", "mo ip", "whitelist", "mapping"],
+  ASM_BM01_SOFT:   ["bm01", "bien ban tra", "ky nhay asm"],
+  TRAINING:        ["training", "quet thu", "test pos", "request training"],
+  SCAN_CONTRACT:   ["scan hop dong", "luu hop dong", "ban scan"]
 };
 
-function getStepNlpAliases(stepNo, title) {
-  const base = ATTIO_STEP_NLP_ALIASES[stepNo] || [`b${stepNo}`];
+const ATTIO_STEP_NLP_ALIASES = {
+  1: ATTIO_KEY_NLP_ALIASES.MAKE_CONTRACT,
+  2: ATTIO_KEY_NLP_ALIASES.SUBMIT_CMS,
+  3: ATTIO_KEY_NLP_ALIASES.TBP_APPROVE,
+  4: ATTIO_KEY_NLP_ALIASES.UPLOAD_PDF,
+  5: ATTIO_KEY_NLP_ALIASES.FC_APPROVE,
+  6: ATTIO_KEY_NLP_ALIASES.LC_APPROVE,
+  7: ATTIO_KEY_NLP_ALIASES.BGD_SIGN,
+  8: ATTIO_KEY_NLP_ALIASES.SEND_PARTNER,
+  9: ATTIO_KEY_NLP_ALIASES.BM03_POS,
+  10: ATTIO_KEY_NLP_ALIASES.CONFIG_REQUEST,
+  11: ATTIO_KEY_NLP_ALIASES.SETUP_ACCOUNT,
+  12: ATTIO_KEY_NLP_ALIASES.CORE_GOLIVE,
+  13: ATTIO_KEY_NLP_ALIASES.SERVICE_FEE_5,
+  14: ATTIO_KEY_NLP_ALIASES.ASM_INSTALLMENT,
+  15: ATTIO_KEY_NLP_ALIASES.DEVOPS_MAPPING,
+  16: ATTIO_KEY_NLP_ALIASES.ASM_BM01_SOFT,
+  17: ATTIO_KEY_NLP_ALIASES.TRAINING,
+  18: ATTIO_KEY_NLP_ALIASES.SCAN_CONTRACT
+};
+
+function getStepNlpAliases(stepNo, title, stepKey, channel) {
+  const resolvedKey = stepKey || (typeof resolveSopStepKey === "function" && channel ? resolveSopStepKey(channel, stepNo) : null);
+  const base = (resolvedKey && ATTIO_KEY_NLP_ALIASES[resolvedKey]) || ATTIO_STEP_NLP_ALIASES[stepNo] || [`b${stepNo}`];
   const normTitle = normalizeViText(title);
   return Array.from(new Set([`b${stepNo}`, `buoc ${stepNo}`, ...base, normTitle]));
 }
@@ -136,7 +160,7 @@ function buildAttioGraph() {
         is_completed: t.status === "DONE",
         completed_at: t.completed_at || null,
         completed_by: t.completed_by || null,
-        nlp_aliases: getStepNlpAliases(t.step_no, t.title)
+        nlp_aliases: getStepNlpAliases(t.step_no, t.title, t.key, ob.channel)
       }))
     };
   });
@@ -192,7 +216,7 @@ function resolveAttioCommandTarget(rawInput) {
 
     let bestScore = 0;
     targetOb.tasks.forEach(t => {
-      const aliases = getStepNlpAliases(t.step_no, t.title);
+      const aliases = getStepNlpAliases(t.step_no, t.title, t.key, targetOb.channel);
       aliases.forEach(alias => {
         if (alias.length >= 3 && (normInput.includes(alias) || (cleaned && cleaned.includes(alias)))) {
           const score = alias.length + (t.status !== "DONE" ? 5 : 0);

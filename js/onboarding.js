@@ -5,100 +5,108 @@ const SOP_CHANNELS = {
   POS: {
     label: "POS (15 bước)",
     steps: [
-      { step_no: 1, title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 2, title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 3, title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 4, title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 5, title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 6, title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 7, title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
-      { step_no: 8, title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
-      { step_no: 9, title: "Làm BM_03 gửi mail ASM & Vận hành (Cấp máy SmartPOS)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 10, title: "Gửi mail Request Cấu Hình Mới xin thông số đối tác", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 11, title: "Gửi mail Cài đặt TK và lắp đặt TBTT (BM01, BM01.01, file payoopos)", stage: "STAGE_CONFIG_DEVICE", dept: "Nội bộ" },
-      { step_no: 12, title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
-      { step_no: 13, title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
-      { step_no: 14, title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
-      { step_no: 15, title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
+      { step_no: 1, key: "MAKE_CONTRACT", title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 2, key: "SUBMIT_CMS", title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 3, key: "TBP_APPROVE", title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 4, key: "UPLOAD_PDF", title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 5, key: "FC_APPROVE", title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 6, key: "LC_APPROVE", title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 7, key: "BGD_SIGN", title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
+      { step_no: 8, key: "SEND_PARTNER", title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
+      { step_no: 9, key: "BM03_POS", title: "Làm BM_03 gửi mail ASM & Vận hành (Cấp máy SmartPOS)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 10, key: "CONFIG_REQUEST", title: "Gửi mail Request Cấu Hình Mới xin thông số đối tác", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 11, key: "SETUP_ACCOUNT", title: "Gửi mail Cài đặt TK và lắp đặt TBTT (BM01, BM01.01, file payoopos)", stage: "STAGE_CONFIG_DEVICE", dept: "Nội bộ" },
+      { step_no: 12, key: "DEVOPS_MAPPING", title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
+      { step_no: 13, key: "ASM_BM01_SOFT", title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
+      { step_no: 14, key: "TRAINING", title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
+      { step_no: 15, key: "SCAN_CONTRACT", title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
     ]
   },
   POS_PAYLINK: {
     label: "POS & Paylink (18 bước)",
     steps: [
-      { step_no: 1, title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 2, title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 3, title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 4, title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 5, title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 6, title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 7, title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
-      { step_no: 8, title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
-      { step_no: 9, title: "Làm BM_03 gửi mail ASM & Vận hành (Cấp máy SmartPOS)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 10, title: "Gửi mail Request Cấu Hình Mới xin thông số đối tác", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 11, title: "Gửi mail Cài đặt TK và lắp đặt TBTT (BM01, BM01.01, file payoopos)", stage: "STAGE_CONFIG_DEVICE", dept: "Nội bộ" },
-      { step_no: 12, title: "Mail team core Go-live ShopID", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
-      { step_no: 13, title: "Mail mở Phí dịch vụ số 5 nếu đối tác cần", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
-      { step_no: 14, title: "Mail gửi ASM cấu hình Phí trả góp lên Cổng", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 15, title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
-      { step_no: 16, title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
-      { step_no: 17, title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
-      { step_no: 18, title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
+      { step_no: 1, key: "MAKE_CONTRACT", title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 2, key: "SUBMIT_CMS", title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 3, key: "TBP_APPROVE", title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 4, key: "UPLOAD_PDF", title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 5, key: "FC_APPROVE", title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 6, key: "LC_APPROVE", title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 7, key: "BGD_SIGN", title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
+      { step_no: 8, key: "SEND_PARTNER", title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
+      { step_no: 9, key: "BM03_POS", title: "Làm BM_03 gửi mail ASM & Vận hành (Cấp máy SmartPOS)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 10, key: "CONFIG_REQUEST", title: "Gửi mail Request Cấu Hình Mới xin thông số đối tác", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 11, key: "SETUP_ACCOUNT", title: "Gửi mail Cài đặt TK và lắp đặt TBTT (BM01, BM01.01, file payoopos)", stage: "STAGE_CONFIG_DEVICE", dept: "Nội bộ" },
+      { step_no: 12, key: "CORE_GOLIVE", title: "Mail team core Go-live ShopID", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
+      { step_no: 13, key: "SERVICE_FEE_5", title: "Mail mở Phí dịch vụ số 5 nếu đối tác cần", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
+      { step_no: 14, key: "ASM_INSTALLMENT", title: "Mail gửi ASM cấu hình Phí trả góp lên Cổng", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 15, key: "DEVOPS_MAPPING", title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
+      { step_no: 16, key: "ASM_BM01_SOFT", title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
+      { step_no: 17, key: "TRAINING", title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
+      { step_no: 18, key: "SCAN_CONTRACT", title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
     ]
   },
   POS_PGW: {
     label: "POS & PGW (18 bước)",
     steps: [
-      { step_no: 1, title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 2, title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 3, title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 4, title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 5, title: "Mail team Core giới thiệu đối tác", stage: "STAGE_LEGAL_CMS", dept: "Core" },
-      { step_no: 6, title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 7, title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 8, title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
-      { step_no: 9, title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
-      { step_no: 10, title: "Nghiệm thu PGW", stage: "STAGE_SIGN_HANDOVER", dept: "Core" },
-      { step_no: 11, title: "Làm BM03 gửi mail ASM", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 12, title: "Gửi mail Request Cấu Hình Mới xin thông số (BM03)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 13, title: "Gửi mail Cài đặt TK và lắp đặt TBTT (BM01, BM01.01, file payoopos)", stage: "STAGE_CONFIG_DEVICE", dept: "Nội bộ" },
-      { step_no: 14, title: "Mail team core Go-live ShopID", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
-      { step_no: 15, title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
-      { step_no: 16, title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
-      { step_no: 17, title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
-      { step_no: 18, title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
+      { step_no: 1, key: "MAKE_CONTRACT", title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 2, key: "SUBMIT_CMS", title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 3, key: "TBP_APPROVE", title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 4, key: "UPLOAD_PDF", title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 5, key: "CORE_INTRO", title: "Mail team Core giới thiệu đối tác", stage: "STAGE_LEGAL_CMS", dept: "Core" },
+      { step_no: 6, key: "FC_APPROVE", title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 7, key: "LC_APPROVE", title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 8, key: "BGD_SIGN", title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
+      { step_no: 9, key: "SEND_PARTNER", title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
+      { step_no: 10, key: "PGW_UAT", title: "Nghiệm thu PGW", stage: "STAGE_SIGN_HANDOVER", dept: "Core" },
+      { step_no: 11, key: "BM03_POS", title: "Làm BM03 gửi mail ASM", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 12, key: "CONFIG_REQUEST", title: "Gửi mail Request Cấu Hình Mới xin thông số (BM03)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 13, key: "SETUP_ACCOUNT", title: "Gửi mail Cài đặt TK và lắp đặt TBTT (BM01, BM01.01, file payoopos)", stage: "STAGE_CONFIG_DEVICE", dept: "Nội bộ" },
+      { step_no: 14, key: "CORE_GOLIVE", title: "Mail team core Go-live ShopID", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
+      { step_no: 15, key: "DEVOPS_MAPPING", title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
+      { step_no: 16, key: "ASM_BM01_SOFT", title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
+      { step_no: 17, key: "TRAINING", title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
+      { step_no: 18, key: "SCAN_CONTRACT", title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
     ]
   },
   PGW: {
     label: "PGW (19 bước)",
     steps: [
-      { step_no: 1, title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 2, title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 3, title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 4, title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
-      { step_no: 5, title: "Mail team Core giới thiệu đối tác", stage: "STAGE_LEGAL_CMS", dept: "Core" },
-      { step_no: 6, title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 7, title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
-      { step_no: 8, title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
-      { step_no: 9, title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
-      { step_no: 10, title: "Nghiệm thu PGW", stage: "STAGE_SIGN_HANDOVER", dept: "Core" },
-      { step_no: 11, title: "Làm BM03 gửi mail ASM", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 12, title: "Gửi mail Request Cấu Hình Mới xin thông số (BM03, BM01 và BM01.01)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 13, title: "Mail team core Go-live ShopID", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
-      { step_no: 14, title: "Mail mở Phí dịch vụ số 5 nếu đối tác cần", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
-      { step_no: 15, title: "Mail gửi ASM cấu hình Phí trả góp lên Cổng", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
-      { step_no: 16, title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
-      { step_no: 17, title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
-      { step_no: 18, title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
-      { step_no: 19, title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
+      { step_no: 1, key: "MAKE_CONTRACT", title: "Làm Hợp Đồng, Phụ Lục, BM01 và BM01.01", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 2, key: "SUBMIT_CMS", title: "Trình CMS", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 3, key: "TBP_APPROVE", title: "Nhờ Trưởng Bộ Phận (TBP) duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 4, key: "UPLOAD_PDF", title: "Đưa nội dung TBP duyệt vào BM01 và BM01.01, chuyển thành file PDF và up lên lại CMS 2 bản PDF", stage: "STAGE_LEGAL_CMS", dept: "Nội bộ" },
+      { step_no: 5, key: "CORE_INTRO", title: "Mail team Core giới thiệu đối tác", stage: "STAGE_LEGAL_CMS", dept: "Core" },
+      { step_no: 6, key: "FC_APPROVE", title: "FC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 7, key: "LC_APPROVE", title: "LC duyệt", stage: "STAGE_LEGAL_CMS", dept: "Duyệt" },
+      { step_no: 8, key: "BGD_SIGN", title: "Gửi Ban Giám Đốc (BGĐ) ký tên và đóng mộc", stage: "STAGE_SIGN_HANDOVER", dept: "BGĐ" },
+      { step_no: 9, key: "SEND_PARTNER", title: "Gửi đến Đối tác", stage: "STAGE_SIGN_HANDOVER", dept: "Đối tác" },
+      { step_no: 10, key: "PGW_UAT", title: "Nghiệm thu PGW", stage: "STAGE_SIGN_HANDOVER", dept: "Core" },
+      { step_no: 11, key: "BM03_POS", title: "Làm BM03 gửi mail ASM", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 12, key: "CONFIG_REQUEST", title: "Gửi mail Request Cấu Hình Mới xin thông số (BM03, BM01 và BM01.01)", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 13, key: "CORE_GOLIVE", title: "Mail team core Go-live ShopID", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
+      { step_no: 14, key: "SERVICE_FEE_5", title: "Mail mở Phí dịch vụ số 5 nếu đối tác cần", stage: "STAGE_CONFIG_DEVICE", dept: "Core" },
+      { step_no: 15, key: "ASM_INSTALLMENT", title: "Mail gửi ASM cấu hình Phí trả góp lên Cổng", stage: "STAGE_CONFIG_DEVICE", dept: "ASM" },
+      { step_no: 16, key: "DEVOPS_MAPPING", title: "Mail team DevOps mapping Cấu hình trả góp", stage: "STAGE_CONFIG_DEVICE", dept: "DevOps" },
+      { step_no: 17, key: "ASM_BM01_SOFT", title: "ASM trả lại BM01 và BM01.01 có ký nháy ASM", stage: "STAGE_GOLIVE", dept: "ASM" },
+      { step_no: 18, key: "TRAINING", title: "Request training", stage: "STAGE_GOLIVE", dept: "Nội bộ" },
+      { step_no: 19, key: "SCAN_CONTRACT", title: "Gửi bản Scan Bộ Hợp Đồng", stage: "STAGE_GOLIVE", dept: "Nội bộ" }
     ]
   }
 };
+
+function resolveSopStepKey(channelKey, stepNo, taskObj) {
+  if (taskObj && taskObj.key) return taskObj.key;
+  const tpl = SOP_CHANNELS[channelKey] || SOP_CHANNELS.POS_PAYLINK;
+  const found = tpl.steps.find(s => s.step_no === Number(stepNo));
+  return found ? found.key : `STEP_${stepNo}`;
+}
 
 function generateSopTasks(channelKey, doneUntilStep = 0) {
   const tpl = SOP_CHANNELS[channelKey] || SOP_CHANNELS.POS;
   return tpl.steps.map(s => ({
     id: "ob-step-" + s.step_no + "-" + Math.random().toString(36).slice(2, 6),
     step_no: s.step_no,
+    key: s.key,
     title: s.title,
     stage: s.stage,
     dept: s.dept,
@@ -159,10 +167,13 @@ function getOnboardingStorageKey() {
   return `bryan_onboarding_list_${email}`;
 }
 
-function saveOnboardingStorage() {
+function saveOnboardingStorage(skipCloudSync = false) {
   localStorage.setItem(getOnboardingStorageKey(), JSON.stringify(onboardingList));
   const badge = document.getElementById("badge-onboarding-count");
   if (badge) badge.textContent = onboardingList.filter(o => !o.graduated).length;
+  if (!skipCloudSync && typeof scheduleFullCloudSync === "function") {
+    scheduleFullCloudSync();
+  }
 }
 
 function openNewOnboardingModal() {
@@ -502,6 +513,30 @@ function setOnboardingFilter(f) {
   renderOnboardingView();
 }
 
+function toggleOnboardingSlaPause(obId) {
+  const ob = onboardingList.find(o => o.id === obId);
+  if (!ob) return;
+  if (ob.sla_paused_at) {
+    ob.sla_paused_at = "";
+    ob.sla_paused_reason = "";
+    ob.sla_pause_owner = "";
+    saveOnboardingStorage();
+    renderOnboardingView();
+    if (typeof showToast === "function") showToast(`✓ Đã tiếp tục đồng hồ SLA cho ${ob.merchant_name}!`);
+    return;
+  }
+  const owner = prompt("Bên đang giữ bóng (Đối tác / Ngân hàng / DevOps):", "Đối tác");
+  if (owner === null) return;
+  const reason = prompt("Lý do tạm dừng đồng hồ SLA:", "Chờ đối tác ký HĐ / mở IP Whitelist UAT");
+  if (reason === null) return;
+  ob.sla_paused_at = new Date().toISOString();
+  ob.sla_pause_owner = owner.trim() || "Đối tác";
+  ob.sla_paused_reason = reason.trim() || "Chờ phản hồi từ đối tác";
+  saveOnboardingStorage();
+  renderOnboardingView();
+  if (typeof showToast === "function") showToast(`⏸ Đã tạm dừng SLA (Chờ ${ob.sla_pause_owner}) cho ${ob.merchant_name}.`);
+}
+
 function copyOnboardingTaxCode(taxCode) {
   if (!taxCode) return;
   if (navigator.clipboard) navigator.clipboard.writeText(taxCode).catch(() => {});
@@ -631,6 +666,7 @@ function renderOnboardingView() {
           <div class="flex items-center flex-wrap gap-2">
             <h3 class="text-sm font-black text-slate-900">${activeOb.merchant_name}</h3>
             ${activeOb.tax_code ? `<button type="button" onclick="copyOnboardingTaxCode('${activeOb.tax_code}')" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Bấm để copy Mã Số Thuế">MST: ${activeOb.tax_code}</button>` : ''}
+            ${activeOb.mcc_code ? `<button type="button" onclick="navigateTo('MCC')" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition" title="${activeOb.mcc_name || 'Mã MCC'}">MCC: ${activeOb.mcc_code}</button>` : `<button type="button" onclick="navigateTo('MCC')" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-50 hover:bg-teal-50 text-slate-500 hover:text-teal-700 border border-dashed border-slate-300 transition">+ Gán MCC</button>`}
             <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">${chInfo}</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200" title="Giai đoạn tự động tính theo Attio Rollup">${stageLabel}</span>
           </div>
@@ -779,12 +815,20 @@ function renderOnboardingView() {
     const stepperHtml = `
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center space-x-2 text-xs">
+          <div class="flex flex-wrap items-center space-x-2 text-xs">
             <span class="w-2.5 h-2.5 rounded-full ${slaSummary.dotColor === 'red' ? 'bg-rose-500 animate-pulse' : (slaSummary.dotColor === 'amber' ? 'bg-amber-400' : 'bg-emerald-500')}"></span>
             <span class="font-bold text-slate-800">Tình trạng SLA: ${slaSummary.dotLabel}</span>
             ${activeOb.project_start_date ? `<span class="text-slate-400">• Đã chạy ${slaSummary.elapsedWorkingDays}/22 ngày làm việc</span>` : ''}
+            ${slaSummary.isPaused && slaSummary.pauseReason ? `<span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">Lý do: ${slaSummary.pauseReason}</span>` : ''}
           </div>
-          ${slaSummary.capWarning ? `<span class="px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">${slaSummary.capWarning}</span>` : ''}
+          <div class="flex items-center gap-2">
+            ${!activeOb.graduated ? `
+              <button type="button" onclick="toggleOnboardingSlaPause('${activeOb.id}')" class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition ${slaSummary.isPaused ? 'bg-teal-600 hover:bg-teal-700 text-white border-teal-600' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'}">
+                ${slaSummary.isPaused ? '▶ Tiếp tục SLA' : '⏸ Tạm dừng SLA (Chờ Đối tác)'}
+              </button>
+            ` : ''}
+            ${slaSummary.capWarning ? `<span class="px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">${slaSummary.capWarning}</span>` : ''}
+          </div>
         </div>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
           ${stages.map((st, idx) => {
@@ -871,7 +915,7 @@ function renderOnboardingView() {
                         <div class="flex items-center flex-wrap gap-1.5">
                           <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${isNext ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700'}">B${t.step_no}</span>
                           ${isNext ? `<span class="text-[10px] font-extrabold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">Bước kế tiếp cần làm</span>` : ''}
-                          ${t.step_no === 16 ? `<span class="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">Thời hạn mềm</span>` : ''}
+                          ${slaInfo?.isSoft ? `<span class="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">Thời hạn mềm</span>` : ''}
                           <span class="text-[10px] font-bold px-2 py-0.5 rounded ${deptBadgeColor(t.dept)}">${t.dept}</span>
                         </div>
                         <p class="text-xs font-bold mt-1 ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${t.title}</p>
@@ -879,9 +923,9 @@ function renderOnboardingView() {
                     </div>
 
                     <div class="flex items-center gap-2 shrink-0 sm:pl-4">
-                      ${[9, 10, 12].includes(t.step_no) ? `
-                        <button type="button" onclick="openOnboardingEmailModal('${activeOb.id}', ${t.step_no})" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold flex items-center space-x-1 transition whitespace-nowrap" title="Mở mẫu thư điều phối đã điền sẵn dữ liệu đối tác">
-                          <span>✉ Soạn mail</span>
+                      ${["TBP_APPROVE", "FC_APPROVE", "LC_APPROVE", "SEND_PARTNER", "BM03_POS", "CONFIG_REQUEST", "CORE_GOLIVE", "DEVOPS_MAPPING", "TRAINING"].includes(resolveSopStepKey(activeOb.channel, t.step_no, t)) ? `
+                        <button type="button" onclick="openOnboardingEmailModal('${activeOb.id}', ${t.step_no}, '${resolveSopStepKey(activeOb.channel, t.step_no, t)}')" class="px-2.5 py-1 ${slaInfo?.statusCode === 'OVERDUE' || slaInfo?.statusCode === 'WARNING' ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'} border rounded-lg text-[11px] font-bold flex items-center space-x-1 transition whitespace-nowrap" title="Mở mẫu thư điều phối / đôn đốc đã điền sẵn dữ liệu đối tác">
+                          <span>${slaInfo?.statusCode === 'OVERDUE' || slaInfo?.statusCode === 'WARNING' ? '✉ Đôn đốc' : '✉ Soạn mail'}</span>
                         </button>
                       ` : ''}
                       ${slaText ? `<span class="text-[11px] px-2.5 py-1 rounded-lg ${slaPillClass} whitespace-nowrap">${slaText}</span>` : ''}

@@ -168,19 +168,63 @@ function closeMerchantLogoModal() {
   document.getElementById("modal-merchant-logo")?.classList.add("hidden");
 }
 
+/** Opens a two-field modal to edit both legal name (Tên pháp nhân) and brand name (Tên thương hiệu). */
 function editMerchantName(mId) {
   const m = state.merchants.find(item => item.id === mId);
   if (!m) return;
-  const nextName = prompt("Nhập tên mới cho chuỗi đối tác:", m.name);
-  if (nextName === null) return;
-  const trimmed = nextName.trim();
-  if (!trimmed) {
-    showToast("Tên chuỗi đối tác không được để trống.", true);
+  const existing = document.getElementById("merchant-identity-modal");
+  if (existing) existing.remove();
+
+  const modal = document.createElement("div");
+  modal.id = "merchant-identity-modal";
+  modal.className = "fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4";
+  modal.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Đổi tên chuỗi đối tác</h3>
+        <button type="button" onclick="document.getElementById('merchant-identity-modal')?.remove()" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tên pháp nhân *</label>
+          <input id="edit-merchant-legal-input" type="text" value="${(m.name || "").replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-teal-500 outline-none font-semibold text-slate-900" placeholder="VD: CÔNG TY TNHH TM - DV WATCHVN" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tên thương hiệu (dùng sinh mã TKVH)</label>
+          <input id="edit-merchant-brand-input" type="text" value="${(m.brand_name || "").replace(/"/g, "&quot;")}" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-teal-500 outline-none font-semibold text-slate-900" placeholder="VD: WATCHVN" />
+          <p class="text-[11px] text-slate-500 mt-1">Mã TKVH sẽ sinh theo chuẩn <code class="font-mono font-bold text-teal-700">PY7_&lt;THƯƠNG_HIỆU&gt;_POS|PGW</code></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="document.getElementById('merchant-identity-modal')?.remove()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold">Hủy</button>
+        <button type="button" onclick="saveMerchantIdentityModal('${m.id}')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Lưu thay đổi</button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => { if (e.target === modal) modal.remove(); });
+  document.body.appendChild(modal);
+  document.getElementById("edit-merchant-legal-input")?.focus();
+}
+
+/** Saves legal name and brand name from the merchant identity modal and refreshes TKVH. */
+function saveMerchantIdentityModal(mId) {
+  const m = state.merchants.find(item => item.id === mId);
+  if (!m) return;
+  const legalVal = (document.getElementById("edit-merchant-legal-input")?.value || "").trim();
+  const brandVal = (document.getElementById("edit-merchant-brand-input")?.value || "").trim();
+  if (!legalVal) {
+    showToast("Tên pháp nhân không được để trống.", true);
     return;
   }
   const oldName = m.name;
-  m.name = trimmed;
-  m.avatar_letter = trimmed.charAt(0).toUpperCase();
+  m.name = legalVal;
+  m.brand_name = brandVal || legalVal;
+  m.avatar_letter = (brandVal || legalVal).charAt(0).toUpperCase();
+  const mProjs = (state.projects || []).filter(p => p.merchant_id === m.id);
+  delete m.tkvh;
+  m.tkvh = getMerchantTkvhCode(m, mProjs);
+
+  document.getElementById("merchant-identity-modal")?.remove();
   saveStateStorage();
   renderMerchantPillsBar();
   renderMerchantDirectoryPanel();
@@ -188,8 +232,8 @@ function editMerchantName(mId) {
   if (typeof renderDashboardProjectsProgress === "function") renderDashboardProjectsProgress();
   if (typeof renderTasksMainView === "function") renderTasksMainView();
   if (typeof renderCalendarView === "function") renderCalendarView();
-  if (typeof addNotificationLog === "function") addNotificationLog(`Đã đổi tên chuỗi "${oldName}" → "${trimmed}"`);
-  showToast(`Đã đổi tên chuỗi thành "${trimmed}"!`);
+  if (typeof addNotificationLog === "function") addNotificationLog(`Đã cập nhật chuỗi "${oldName}" → Pháp nhân: "${m.name}", Thương hiệu: "${m.brand_name}"`);
+  showToast(`✓ Đã cập nhật Pháp nhân & Thương hiệu (${m.tkvh})!`);
 }
 
 function deleteMerchant(mId, event) {
@@ -236,10 +280,83 @@ function editMerchantBrandName(mId) {
   const trimmed = nextBrand.trim();
   if (!trimmed) return;
   m.brand_name = trimmed;
+  const mProjs = (state.projects || []).filter(p => p.merchant_id === m.id);
+  delete m.tkvh;
+  m.tkvh = getMerchantTkvhCode(m, mProjs);
   saveStateStorage();
   renderMerchantDirectoryPanel();
   renderMerchantWorkspaceBody();
   showToast(`Đã cập nhật Tên Thương Hiệu: "${trimmed}"`);
+}
+
+function computeMerchantHealthScore(merchant) {
+  if (!merchant) return { score: 100, label: "Khỏe mạnh", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", renewalDays: null, upsellHint: "" };
+  const mProjs = (state.projects || []).filter(p => p.merchant_id === merchant.id);
+  const pIds = new Set(mProjs.map(p => p.id));
+  const mTasks = (state.tasks || []).filter(t => pIds.has(t.project_id) && t.stage !== "STAGE_DONE");
+
+  let score = 100;
+  const blockedCount = mProjs.filter(p => p.is_blocked).length;
+  const overdueCount = mTasks.filter(t => t.is_overdue).length;
+  score -= blockedCount * 25;
+  score -= Math.min(30, overdueCount * 10);
+
+  let renewalDays = null;
+  if (merchant.contract_expiry_date) {
+    const todayStr = typeof getTodayIsoDate === "function" ? getTodayIsoDate() : new Date().toISOString().slice(0, 10);
+    renewalDays = Math.round((new Date(merchant.contract_expiry_date + "T00:00:00") - new Date(todayStr + "T00:00:00")) / 86400000);
+    if (renewalDays <= 0) score -= 25;
+    else if (renewalDays <= 30) score -= 15;
+  }
+
+  score = Math.max(0, Math.min(100, score));
+  let label = "Khỏe mạnh";
+  let cls = "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (score < 55) {
+    label = "Cần xử lý gấp";
+    cls = "bg-rose-50 text-rose-700 border-rose-200";
+  } else if (score < 80) {
+    label = "Cần chú ý";
+    cls = "bg-amber-50 text-amber-800 border-amber-200";
+  }
+
+  const spec = merchant.commercial_spec || {};
+  const upsellItems = [];
+  if (!/paylink/i.test(spec.solution || "") && !mProjs.some(p => /paylink/i.test(p.title))) upsellItems.push("Paylink");
+  if (!/trả góp|0%/i.test(spec.installment || "") && !mProjs.some(p => /trả góp|0%/i.test(p.title))) upsellItems.push("Trả góp 0%");
+  const upsellHint = upsellItems.length > 0 ? `Gợi ý Upsell: ${upsellItems.join(" • ")}` : "";
+
+  return { score, label, cls, renewalDays, upsellHint };
+}
+
+function editMerchantSharedWith(mId) {
+  const m = state.merchants.find(x => x.id === mId);
+  if (!m) return;
+  if (m._shared) {
+    showToast(`Chuỗi này đang được chia sẻ từ ${m._shared_owner || "đồng nghiệp"}.`, true);
+    return;
+  }
+  const val = prompt("Nhập các Email đồng nghiệp cùng theo dõi chuỗi (cách nhau bằng dấu phẩy):", m.shared_with || "");
+  if (val === null) return;
+  m.shared_with = val.trim().toLowerCase();
+  saveStateStorage();
+  renderMerchantWorkspaceBody();
+  showToast(m.shared_with ? `✓ Đã chia sẻ chuỗi ${m.name} tới: ${m.shared_with}` : "Đã tắt chia sẻ chuỗi.");
+}
+
+function editMerchantCommercialSpec(mId) {
+  const m = state.merchants.find(x => x.id === mId);
+  if (!m) return;
+  const spec = m.commercial_spec || {};
+  const acqBank = prompt("Ngân hàng thanh toán (ACQ Bank):", spec.acqBank || "Pvcombank / VietinBank");
+  if (acqBank === null) return;
+  m.commercial_spec = {
+    ...spec,
+    acqBank: acqBank.trim()
+  };
+  saveStateStorage();
+  renderMerchantWorkspaceBody();
+  showToast(`✓ Đã cập nhật ACQ Bank cho ${m.name}!`);
 }
 
 function editMerchantContractExpiry(mId) {
@@ -264,24 +381,47 @@ let showMerchantDirectory = false;
 let merchantDirSearch = "";
 let merchantDirFilter = "ALL"; // ALL | BLOCKED | ACTIVE | LIVE
 
-function getMerchantTkvhCode(m, projs = []) {
-  if (m?.tkvh) return m.tkvh;
-  const rawBrand = m?.brand_name || m?.name || "MERCHANT";
-  const cleanName = rawBrand
+/** Extracts clean uppercase brand code for TKPY, stripping legal entity prefixes or falling back to @alias. */
+function extractBrandCodeForTkpy(m) {
+  let raw = (m?.brand_name || "").trim();
+  const aliasClean = (m?.alias || "").replace(/^@/, "").trim();
+  if (!raw || /^(công\s*ty|cty|tập\s*đoàn|hộ\s*kinh\s*doanh)\b/i.test(raw)) {
+    raw = aliasClean || raw || (m?.name || "MERCHANT");
+  }
+  const stripped = raw
+    .replace(/^(công\s*ty\s*(tnhh|cổ\s*phần|cp)|cty\s*(tnhh|cp)|hộ\s*kinh\s*doanh|doanh\s*nghiệp\s*tư\s*nhân|dntn)(\s*[-–/&]*\s*(mtv|một\s*thành\s*viên|tm\s*[-–/&]*\s*dv|thương\s*mại\s*(?:và\s*)?dịch\s*vụ|đầu\s*tư|sx|xnk))*/gi, "")
+    .trim() || aliasClean || raw;
+  return stripped
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/g, "d")
     .replace(/Đ/g, "D")
     .replace(/[^a-zA-Z0-9]/g, "")
     .toUpperCase() || "MERCHANT";
+}
 
-  const textPool = `${m?.contract_status || ""} ${projs.map(p => p.title).join(" ")}`.toLowerCase();
-  const hasPos = /\bpos\b|smart\s*pos|quẹt thẻ/i.test(textPool);
-  const hasPgw = /\bpgw\b|paylink|cổng thanh toán|tokenization|apple pay|online/i.test(textPool);
+/** Normalizes TKVH deployment channel strictly to POS or PGW. */
+function normalizeTkpyChannel(rawChannel, textPool = "") {
+  const ch = String(rawChannel || "").toUpperCase();
+  if (ch === "PGW") return "PGW";
+  if (ch === "POS") return "POS";
+  const combined = `${ch} ${textPool}`.toLowerCase();
+  const hasPos = /\bpos\b|smart\s*pos|soft\s*pos|quẹt thẻ/i.test(combined);
+  const hasPgw = /\bpgw\b|paylink|cổng thanh toán|tokenization|apple pay|online|web|app/i.test(combined);
+  return hasPos ? "POS" : (hasPgw ? "PGW" : "POS");
+}
 
-  // Nếu có POS (kể cả chạy song song POS + PGW/Paylink) -> chỉ hiện kênh POS; nếu chỉ có PGW/Paylink -> hiện PGW
-  const suffix = hasPos ? "POS" : (hasPgw ? "PGW" : "POS");
-  return `PY7_${cleanName}_${suffix}`;
+function getMerchantTkvhCode(m, projs = []) {
+  const brandCode = extractBrandCodeForTkpy(m);
+  const textPool = `${m?.contract_status || ""} ${m?.channel || ""} ${projs.map(p => p.title).join(" ")}`;
+  const suffix = normalizeTkpyChannel(m?.channel, textPool);
+  if (m?.tkvh) {
+    const manual = String(m.tkvh).trim().toUpperCase();
+    if (manual === `PY7_${brandCode}_POS` || manual === `PY7_${brandCode}_PGW`) {
+      return manual;
+    }
+  }
+  return `PY7_${brandCode}_${suffix}`;
 }
 
 function toggleMerchantDirectory() {
@@ -751,6 +891,15 @@ function renderMerchantWorkspaceBody() {
                   }" title="Bấm để cập nhật ngày hết hạn hợp đồng (tự nhắc gia hạn trước 30 ngày)">
                     ${merchant.contract_expiry_date ? `Hạn HĐ: ${merchant.contract_expiry_date}` : '+ Đặt hạn hợp đồng'}
                   </button>
+                  ${(() => {
+                    const hs = computeMerchantHealthScore(merchant);
+                    return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${hs.cls}" title="Merchant Health Score 360°">Sức khỏe: ${hs.score}/100 • ${hs.label}</span>`;
+                  })()}
+                  <button type="button" onclick="editMerchantSharedWith('${merchant.id}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition ${
+                    merchant._shared || merchant.shared_with ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-slate-50 hover:bg-teal-50 text-slate-500 border-dashed border-slate-300'
+                  }" title="Chia sẻ chuỗi với thành viên phòng Omni">
+                    ${merchant._shared ? `Được chia sẻ (${merchant._shared_owner || 'Team'})` : (merchant.shared_with ? `Chia sẻ (${merchant.shared_with.split(',').length})` : '+ Chia sẻ Team')}
+                  </button>
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">${merchant.industry} • <strong class="text-teal-700">${merchant.expected_gmv}</strong></p>
               </div>
@@ -760,6 +909,23 @@ function renderMerchantWorkspaceBody() {
               <span>Tạo Đầu Việc</span>
             </button>
           </div>
+
+          <!-- Compact Commercial & Tech Spec Card -->
+          ${(() => {
+            const spec = merchant.commercial_spec || {};
+            const tkvh = getMerchantTkvhCode(merchant, merchantProjects);
+            const hs = computeMerchantHealthScore(merchant);
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;">
+                  <span><strong class="text-slate-500">TKPY:</strong> <code class="font-mono font-bold text-teal-800">${tkvh}</code></span>
+                  <span><strong class="text-slate-500">ACQ:</strong> <strong class="text-slate-800">${spec.acqBank || 'Chưa gắn'}</strong></span>
+                  ${hs.upsellHint ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">${hs.upsellHint}</span>` : ''}
+                </div>
+                <button type="button" onclick="editMerchantCommercialSpec('${merchant.id}')" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 self-start sm:self-center">Sửa thông số</button>
+              </div>
+            `;
+          })()}
 
           <!-- Sub-Tabs nội bộ Chuỗi -->
           <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
@@ -1080,14 +1246,65 @@ Nhờ team hỗ trợ kiểm tra sớm giúp Bryan trong hôm nay để kịp ti
 // -------------------------------------------------------------
 
 // TASK MODAL
+let activeTaskModalSubtasks = [];
+
+function renderTaskModalSubtasks() {
+  const listEl = document.getElementById("task-subtasks-list");
+  const countEl = document.getElementById("task-subtasks-count");
+  if (countEl) {
+    const doneCnt = activeTaskModalSubtasks.filter(s => s.done).length;
+    countEl.textContent = `${doneCnt}/${activeTaskModalSubtasks.length} mục`;
+  }
+  if (!listEl) return;
+  if (activeTaskModalSubtasks.length === 0) {
+    listEl.innerHTML = `<div class="text-[11px] text-slate-400 italic">Chưa có checklist việc con.</div>`;
+    return;
+  }
+  listEl.innerHTML = activeTaskModalSubtasks.map((st, idx) => `
+    <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+      <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+        <input type="checkbox" ${st.done ? "checked" : ""} onchange="toggleTaskModalSubtask(${idx})" class="w-3.5 h-3.5 accent-teal-600 rounded shrink-0" />
+        <span class="truncate ${st.done ? "line-through text-slate-400" : "text-slate-800 font-medium"}">${st.title}</span>
+      </label>
+      <button type="button" onclick="removeTaskModalSubtask(${idx})" class="text-slate-400 hover:text-rose-600 text-xs px-1">✕</button>
+    </div>
+  `).join("");
+}
+
+function addTaskModalSubtask() {
+  const inp = document.getElementById("task-subtask-new-input");
+  const val = (inp?.value || "").trim();
+  if (!val) return;
+  activeTaskModalSubtasks.push({ id: "sub-" + Date.now().toString().slice(-4), title: val, done: false });
+  if (inp) inp.value = "";
+  renderTaskModalSubtasks();
+}
+
+function toggleTaskModalSubtask(idx) {
+  if (!activeTaskModalSubtasks[idx]) return;
+  activeTaskModalSubtasks[idx].done = !activeTaskModalSubtasks[idx].done;
+  renderTaskModalSubtasks();
+}
+
+function removeTaskModalSubtask(idx) {
+  activeTaskModalSubtasks.splice(idx, 1);
+  renderTaskModalSubtasks();
+}
+
 function openNewTaskModal() {
   document.getElementById("modal-task-title-text").textContent = "Tạo Đầu Việc Mới";
   document.getElementById("task-id-hidden").value = "";
   document.getElementById("task-title-input").value = "";
   document.getElementById("task-pic-input").value = "Bryan";
+  const ballSel = document.getElementById("task-ball-select");
+  if (ballSel) ballSel.value = "INTERNAL";
+  activeTaskModalSubtasks = [];
+  const subInp = document.getElementById("task-subtask-new-input");
+  if (subInp) subInp.value = "";
+  renderTaskModalSubtasks();
   document.getElementById("task-priority-select").value = "TRUNG BÌNH";
   document.getElementById("task-stage-select").value = "STAGE_TODO";
-  document.getElementById("task-due-date-input").value = "2026-11-30";
+  document.getElementById("task-due-date-input").value = typeof getTodayIsoDate === "function" ? getTodayIsoDate() : new Date().toISOString().slice(0, 10);
   
   const sel = document.getElementById("task-project-select");
   const activeProjs = state.projects.filter(p => !p.is_archived && (p.progress || 0) < 100);
@@ -1137,6 +1354,12 @@ function openEditTaskModal(taskId) {
   document.getElementById("task-id-hidden").value = t.id;
   document.getElementById("task-title-input").value = t.title;
   document.getElementById("task-pic-input").value = t.pic || "Bryan";
+  const ballSel = document.getElementById("task-ball-select");
+  if (ballSel) ballSel.value = t.ball_in_court || "INTERNAL";
+  activeTaskModalSubtasks = Array.isArray(t.subtasks) ? JSON.parse(JSON.stringify(t.subtasks)) : [];
+  const subInp = document.getElementById("task-subtask-new-input");
+  if (subInp) subInp.value = "";
+  renderTaskModalSubtasks();
   document.getElementById("task-priority-select").value = t.priority || "TRUNG BÌNH";
   document.getElementById("task-stage-select").value = t.stage || "STAGE_TODO";
   document.getElementById("task-due-date-input").value = t.due_date || "";
@@ -1178,9 +1401,11 @@ function handleSaveTask(e) {
   const title = document.getElementById("task-title-input").value.trim();
   const projId = document.getElementById("task-project-select").value;
   const pic = document.getElementById("task-pic-input").value.trim() || "Bryan";
+  const ballInCourt = document.getElementById("task-ball-select")?.value || "INTERNAL";
+  const subtasksCopy = JSON.parse(JSON.stringify(activeTaskModalSubtasks || []));
   const priority = document.getElementById("task-priority-select").value;
   const stage = document.getElementById("task-stage-select").value;
-  const dueDate = document.getElementById("task-due-date-input").value || "2026-11-30";
+  const dueDate = document.getElementById("task-due-date-input").value || (typeof getTodayIsoDate === "function" ? getTodayIsoDate() : new Date().toISOString().slice(0, 10));
   const type = document.querySelector('input[name="modal-task-type"]:checked')?.value || "COMMERCIAL";
   const reminderVal = document.getElementById("task-reminder-select")?.value || "1440";
   const notifyChannelsArr = [];
@@ -1196,6 +1421,8 @@ function handleSaveTask(e) {
       task.title = title;
       task.project_id = projId;
       task.pic = pic;
+      task.ball_in_court = ballInCourt;
+      task.subtasks = subtasksCopy;
       task.priority = priority;
       task.stage = stage;
       task.due_date = dueDate;
@@ -1212,6 +1439,8 @@ function handleSaveTask(e) {
       project_id: projId,
       title: title,
       pic: pic,
+      ball_in_court: ballInCourt,
+      subtasks: subtasksCopy,
       stage: stage,
       priority: priority,
       due_date: dueDate,

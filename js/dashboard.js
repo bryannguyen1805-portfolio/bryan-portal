@@ -192,7 +192,7 @@ function syncWelcomeAccountGreeting() {
   if (typeof renderDashboardDeadlineAlerts === "function") renderDashboardDeadlineAlerts();
 }
 
-const DEFAULT_BNEWS_URL = "https://bryanportfolio.io.vn/fintech-intelligence";
+const DEFAULT_BNEWS_URL = "https://bnews.bryanportfolio.io.vn/";
 
 function getBnewsUrl() {
   return (localStorage.getItem("bryan_portal_bnews_url") || DEFAULT_BNEWS_URL).trim();
@@ -220,13 +220,14 @@ function editBnewsUrl() {
   if (typeof showToast === "function") showToast("✓ Đã cập nhật liên kết Bnews!");
 }
 
-const BNEWS_LOGO_LIGHT_URL = "https://bryanportfolio.io.vn/fintech-intelligence/bnews-logo-light.svg";
-const BNEWS_LOGO_DARK_URL = "https://bryanportfolio.io.vn/fintech-intelligence/bnews-logo-dark.svg";
+const BNEWS_LOGO_LIGHT_URL = "https://bnews.bryanportfolio.io.vn/bnews-logo-light.svg";
+const BNEWS_LOGO_DARK_URL = "https://bnews.bryanportfolio.io.vn/bnews-logo-dark.svg";
 
 function renderBnewsLogoHtml() {
   return `
-    <img src="${BNEWS_LOGO_LIGHT_URL}" alt="Bnews" class="footer-logo-light h-5 w-auto object-contain" />
-    <img src="${BNEWS_LOGO_DARK_URL}" alt="Bnews" class="footer-logo-dark hidden h-5 w-auto object-contain" />
+    <img src="${BNEWS_LOGO_LIGHT_URL}" alt="Bnews" onerror="this.style.display='none'; if(this.nextElementSibling && this.nextElementSibling.nextElementSibling) this.nextElementSibling.nextElementSibling.classList.remove('hidden');" class="footer-logo-light h-5 w-auto object-contain" />
+    <img src="${BNEWS_LOGO_DARK_URL}" alt="Bnews" onerror="this.style.display='none';" class="footer-logo-dark hidden h-5 w-auto object-contain" />
+    <span class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-700 text-white text-xs font-extrabold tracking-tight">Bnews</span>
   `;
 }
 
@@ -931,7 +932,8 @@ function renderDashboardMeetings() {
   const container = document.getElementById("dash-meetings-list");
   if (!container) return;
 
-  const todayMeetings = (state.meetings || []).filter(mt => !mt.date || mt.date === "2026-11-21");
+  const todayIso = typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10);
+  const todayMeetings = (state.meetings || []).filter(mt => !mt.date || mt.date === todayIso);
   if (todayMeetings.length === 0) {
     container.innerHTML = `
       <div class="p-6 text-center rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-1.5">
@@ -952,7 +954,11 @@ function renderDashboardMeetings() {
         <div class="text-[11px] text-slate-500 mt-1 truncate">${mt.partner ? mt.partner + ' • ' : ''}${mt.attendees || 'Bryan'}</div>
       </div>
       <div class="flex items-center space-x-1 shrink-0">
-        <button onclick="showToast('Đang mở phòng họp trực tuyến...')" class="p-1.5 text-teal-700 hover:bg-teal-100 rounded-lg transition" title="Vào phòng họp"><i data-lucide="video" class="w-4 h-4"></i></button>
+        ${mt.meeting_url
+          ? `<a href="${mt.meeting_url}" target="_blank" rel="noopener" class="p-1.5 text-teal-700 hover:bg-teal-100 rounded-lg transition" title="Mở phòng họp trực tuyến"><i data-lucide="video" class="w-4 h-4"></i></a>`
+          : `<button onclick="openEditMeetingModal('${mt.id}')" class="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition" title="Thêm link phòng họp"><i data-lucide="video" class="w-4 h-4"></i></button>`
+        }
+        <button onclick="openEditMeetingModal('${mt.id}')" class="p-1.5 text-slate-400 hover:text-teal-700 rounded-lg transition opacity-0 group-hover:opacity-100" title="Sửa lịch & Biên bản"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
         <button onclick="deleteMeeting('${mt.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition opacity-0 group-hover:opacity-100" title="Xóa lịch"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
       </div>
     </div>
@@ -960,13 +966,59 @@ function renderDashboardMeetings() {
   lucide.createIcons();
 }
 
+function parseMeetingMinutesRange(timeStr) {
+  const m = String(timeStr || "").match(/(\d{1,2}):(\d{2})(?:\s*-\s*(\d{1,2}):(\d{2}))?/);
+  if (!m) return null;
+  const start = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  const end = m[3] ? (parseInt(m[3], 10) * 60 + parseInt(m[4], 10)) : (start + 60);
+  return { start, end: Math.max(start + 15, end) };
+}
+
+function findConflictingMeetings(dateStr, timeStr, excludeId) {
+  const targetRange = parseMeetingMinutesRange(timeStr);
+  if (!dateStr || !targetRange) return [];
+  return (state.meetings || []).filter(m => {
+    if (!m || m.id === excludeId || m.date !== dateStr) return false;
+    const r = parseMeetingMinutesRange(m.time);
+    if (!r) return false;
+    return targetRange.start < r.end && r.start < targetRange.end;
+  });
+}
+
+function checkMeetingConflictPreview() {
+  const warnEl = document.getElementById("meet-conflict-warning");
+  if (!warnEl) return;
+  const id = document.getElementById("meet-id-hidden")?.value || "";
+  const date = document.getElementById("meet-date")?.value || "";
+  const time = document.getElementById("meet-time")?.value || "";
+  const conflicts = findConflictingMeetings(date, time, id);
+  if (conflicts.length > 0) {
+    warnEl.textContent = `Lưu ý trùng khung giờ với ${conflicts.length} lịch khác: "${conflicts[0].title}" (${conflicts[0].time}).`;
+    warnEl.classList.remove("hidden");
+  } else {
+    warnEl.classList.add("hidden");
+    warnEl.textContent = "";
+  }
+}
+
 function openNewMeetingModal(presetDate) {
   const prefs = typeof getUserNotifPrefs === "function" ? getUserNotifPrefs() : { defaultMeetingReminder: "15", channels: { bell: true, popup: true, email: true } };
+  const titleHead = document.getElementById("modal-meeting-title-text");
+  if (titleHead) titleHead.textContent = "Thêm Lịch Họp Mới";
+  const idEl = document.getElementById("meet-id-hidden");
+  if (idEl) idEl.value = "";
   document.getElementById("meet-title").value = "";
-  document.getElementById("meet-date").value = presetDate || new Date().toISOString().slice(0, 10);
+  const typeEl = document.getElementById("meet-type");
+  if (typeEl) typeEl.value = "KICKOFF";
+  document.getElementById("meet-date").value = presetDate || (typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10));
   document.getElementById("meet-time").value = "10:00 - 11:00";
   document.getElementById("meet-partner").value = "";
   document.getElementById("meet-attendees").value = "";
+  const urlEl = document.getElementById("meet-url");
+  if (urlEl) urlEl.value = "";
+  const momEl = document.getElementById("meet-mom-notes");
+  if (momEl) momEl.value = "";
+  document.getElementById("btn-meet-mom-to-tasks")?.classList.add("hidden");
   const remSel = document.getElementById("meet-reminder-select");
   if (remSel) remSel.value = String(prefs.defaultMeetingReminder || "15");
   const chBell = document.getElementById("meet-ch-bell");
@@ -975,6 +1027,41 @@ function openNewMeetingModal(presetDate) {
   if (chBell) chBell.checked = prefs.channels?.bell !== false;
   if (chPopup) chPopup.checked = prefs.channels?.popup !== false;
   if (chEmail) chEmail.checked = prefs.channels?.email !== false;
+  checkMeetingConflictPreview();
+  document.getElementById("modal-new-meeting").classList.remove("hidden");
+}
+
+function openEditMeetingModal(mtId) {
+  const mt = (state.meetings || []).find(m => m.id === mtId);
+  if (!mt) return;
+  const titleHead = document.getElementById("modal-meeting-title-text");
+  if (titleHead) titleHead.textContent = "Chỉnh Sửa Lịch Họp & Biên Bản";
+  const idEl = document.getElementById("meet-id-hidden");
+  if (idEl) idEl.value = mt.id;
+  document.getElementById("meet-title").value = mt.title || "";
+  const typeEl = document.getElementById("meet-type");
+  if (typeEl) typeEl.value = mt.meeting_type || "KICKOFF";
+  document.getElementById("meet-date").value = mt.date || (typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10));
+  document.getElementById("meet-time").value = mt.time || "10:00 - 11:00";
+  document.getElementById("meet-partner").value = mt.partner || "";
+  document.getElementById("meet-attendees").value = mt.attendees || "Bryan";
+  const urlEl = document.getElementById("meet-url");
+  if (urlEl) urlEl.value = mt.meeting_url || "";
+  const momEl = document.getElementById("meet-mom-notes");
+  if (momEl) momEl.value = mt.mom_notes || "";
+  document.getElementById("btn-meet-mom-to-tasks")?.classList.remove("hidden");
+
+  const prefs = typeof getUserNotifPrefs === "function" ? getUserNotifPrefs() : { defaultMeetingReminder: "15", channels: { bell: true, popup: true, email: true } };
+  const remSel = document.getElementById("meet-reminder-select");
+  if (remSel) remSel.value = String(mt.reminder_minutes !== undefined && mt.reminder_minutes !== "" ? mt.reminder_minutes : (prefs.defaultMeetingReminder || "15"));
+  const chArr = String(mt.notify_channels || "").split(",").filter(Boolean);
+  const chBell = document.getElementById("meet-ch-bell");
+  const chPopup = document.getElementById("meet-ch-popup");
+  const chEmail = document.getElementById("meet-ch-email");
+  if (chBell) chBell.checked = chArr.length ? chArr.includes("bell") : (prefs.channels?.bell !== false);
+  if (chPopup) chPopup.checked = chArr.length ? chArr.includes("popup") : (prefs.channels?.popup !== false);
+  if (chEmail) chEmail.checked = chArr.length ? chArr.includes("email") : (prefs.channels?.email !== false);
+  checkMeetingConflictPreview();
   document.getElementById("modal-new-meeting").classList.remove("hidden");
 }
 
@@ -984,11 +1071,15 @@ function closeNewMeetingModal() {
 
 function handleSaveMeeting(e) {
   e.preventDefault();
+  const id = document.getElementById("meet-id-hidden")?.value || "";
   const title = document.getElementById("meet-title").value.trim();
-  const date = document.getElementById("meet-date").value || new Date().toISOString().slice(0, 10);
+  const meetingType = document.getElementById("meet-type")?.value || "KICKOFF";
+  const date = document.getElementById("meet-date").value || (typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10));
   const time = document.getElementById("meet-time").value.trim() || "Trong ngày";
   const partner = document.getElementById("meet-partner").value.trim();
   const attendees = document.getElementById("meet-attendees").value.trim() || "Bryan";
+  const meetingUrl = (document.getElementById("meet-url")?.value || "").trim();
+  const momNotes = (document.getElementById("meet-mom-notes")?.value || "").trim();
   const reminderVal = document.getElementById("meet-reminder-select")?.value || "15";
   const notifyChannels = [];
   if (document.getElementById("meet-ch-bell")?.checked) notifyChannels.push("bell");
@@ -996,35 +1087,133 @@ function handleSaveMeeting(e) {
   if (document.getElementById("meet-ch-email")?.checked) notifyChannels.push("email");
 
   const beforeMeetings = JSON.parse(JSON.stringify(state.meetings));
-  const newMt = {
-    id: "mt-" + Date.now().toString().slice(-4),
-    date: date,
-    time: time,
-    title: title,
-    partner: partner,
-    attendees: attendees,
-    reminder_minutes: reminderVal,
-    notify_channels: notifyChannels.join(",")
-  };
-  state.meetings.push(newMt);
+  let savedMt = null;
+  if (id) {
+    const existing = (state.meetings || []).find(m => m.id === id);
+    if (existing) {
+      existing.title = title;
+      existing.meeting_type = meetingType;
+      existing.date = date;
+      existing.time = time;
+      existing.partner = partner;
+      existing.attendees = attendees;
+      existing.meeting_url = meetingUrl;
+      existing.mom_notes = momNotes;
+      existing.reminder_minutes = reminderVal;
+      existing.notify_channels = notifyChannels.join(",");
+      savedMt = existing;
+    }
+  } else {
+    savedMt = {
+      id: "mt-" + Date.now().toString().slice(-4),
+      date,
+      time,
+      title,
+      meeting_type: meetingType,
+      partner,
+      attendees,
+      meeting_url: meetingUrl,
+      mom_notes: momNotes,
+      reminder_minutes: reminderVal,
+      notify_channels: notifyChannels.join(",")
+    };
+    state.meetings.push(savedMt);
+  }
   saveStateStorage();
   closeNewMeetingModal();
   renderDashboardMeetings();
   if (typeof renderCalendarView === "function") renderCalendarView();
-  if (typeof runAutomationRules === "function") runAutomationRules("MEETING_CREATED", { title, merchantName: partner, pic: attendees });
+  if (!id && typeof runAutomationRules === "function") runAutomationRules("MEETING_CREATED", { title, merchantName: partner, pic: attendees });
   if (typeof pushUndoAction === "function") {
     pushUndoAction({
       module: "CALENDAR",
-      action_type: "CREATE",
-      entity_id: newMt.id,
+      action_type: id ? "UPDATE" : "CREATE",
+      entity_id: savedMt ? savedMt.id : id,
       display_label: title,
       before: { meetings: beforeMeetings },
       after: { meetings: state.meetings },
-      toastMessage: `Đã lên lịch họp "${title}" lúc ${time}.`
+      toastMessage: id ? `Đã cập nhật lịch họp "${title}".` : `Đã lên lịch họp "${title}" lúc ${time}.`
     });
   } else {
-    showToast(`Đã lên lịch họp "${title}" lúc ${time}.`);
+    showToast(id ? `Đã cập nhật lịch họp "${title}".` : `Đã lên lịch họp "${title}" lúc ${time}.`);
   }
+}
+
+function convertMeetingMomToTasks(mtId, rawNotesOverride) {
+  const mt = (state.meetings || []).find(m => m.id === mtId);
+  const raw = rawNotesOverride !== undefined ? rawNotesOverride : (mt?.mom_notes || "");
+  const lines = String(raw || "")
+    .split(/\r?\n/)
+    .map(l => l.replace(/^(\s*[-*•]|\s*\d+\.)\s*/, "").trim())
+    .filter(l => l.length >= 3);
+
+  if (lines.length === 0) {
+    showToast("Chưa có dòng đầu việc nào trong Biên bản họp để chuyển thành Task.", true);
+    return 0;
+  }
+
+  const pNorm = (mt?.partner || "").toLowerCase();
+  const matchedMerchant = pNorm
+    ? (state.merchants || []).find(m => (m.name || "").toLowerCase().includes(pNorm) || pNorm.includes((m.brand_name || m.name || "").toLowerCase()))
+    : null;
+  const matchedProj = matchedMerchant
+    ? (state.projects || []).find(p => p.merchant_id === matchedMerchant.id && !p.is_archived) || (state.projects || []).find(p => p.merchant_id === matchedMerchant.id)
+    : null;
+  const dueIso = typeof getTodayIsoDate === "function" ? getTodayIsoDate() : new Date().toISOString().slice(0, 10);
+
+  lines.forEach((line, idx) => {
+    state.tasks.unshift({
+      id: "t-mom-" + Date.now().toString().slice(-4) + "-" + idx,
+      type: matchedProj ? "COMMERCIAL" : "PERSONAL",
+      project_id: matchedProj ? matchedProj.id : "",
+      meeting_id: mt ? mt.id : "",
+      title: line,
+      pic: "Bryan",
+      ball_in_court: "INTERNAL",
+      stage: "STAGE_TODO",
+      priority: "CAO",
+      due_date: dueIso,
+      is_overdue: false
+    });
+  });
+
+  if (typeof syncAllAfterTaskChange === "function") {
+    syncAllAfterTaskChange(`Đã tạo ${lines.length} đầu việc từ Biên bản họp "${mt?.title || ""}"`);
+  } else {
+    saveStateStorage();
+  }
+  showToast(`✓ Đã chuyển ${lines.length} dòng biên bản thành Đầu việc!`);
+  return lines.length;
+}
+
+function convertMeetingMomFromModal() {
+  const id = document.getElementById("meet-id-hidden")?.value || "";
+  const momVal = document.getElementById("meet-mom-notes")?.value || "";
+  if (id) {
+    const mt = (state.meetings || []).find(m => m.id === id);
+    if (mt) mt.mom_notes = momVal;
+  }
+  convertMeetingMomToTasks(id, momVal);
+}
+
+function copyMeetingRecapEmail(mtId) {
+  const mt = (state.meetings || []).find(m => m.id === mtId);
+  if (!mt) return;
+  const subject = `[Recap Cuộc Họp] ${mt.title}${mt.partner ? " — " + mt.partner : ""}`;
+  const body = [
+    `Kính gửi ${mt.attendees || "Anh/Chị"},`,
+    ``,
+    `Em gửi tóm tắt nội dung cuộc họp ngày ${mt.date || ""} (${mt.time || ""}):`,
+    `- Chủ đề: ${mt.title}`,
+    mt.partner ? `- Đối tác: ${mt.partner}` : null,
+    ``,
+    `Nội dung thống nhất & Đầu việc tiếp theo:`,
+    mt.mom_notes ? mt.mom_notes : "- (Cập nhật nội dung biên bản)",
+    ``,
+    `Trân trọng.`
+  ].filter(v => v !== null).join("\n");
+  if (navigator.clipboard) navigator.clipboard.writeText(`${subject}\n\n${body}`).catch(() => {});
+  showToast("✓ Đã copy Email Recap cuộc họp!");
 }
 
 function deleteMeeting(mtId) {
@@ -1087,7 +1276,8 @@ function renderDashboardUpcomingDeadlines() {
     return;
   }
 
-  const today = new Date("2026-11-21");
+  const todayStr = typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10);
+  const today = new Date(todayStr + "T00:00:00");
   container.innerHTML = topItems.map(it => {
     const diffDays = Math.ceil((new Date(it.due_date) - today) / (1000 * 60 * 60 * 24));
     let badge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700">Còn ${diffDays} ngày</span>`;

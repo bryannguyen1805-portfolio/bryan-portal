@@ -156,15 +156,24 @@ function filterTasksByStatus(status) {
   renderTasksMainView();
 }
 
+function getBallInCourtBadge(ball) {
+  if (ball === "PARTNER") return { label: "Chờ Đối tác", cls: "bg-amber-50 text-amber-800 border-amber-200" };
+  if (ball === "BANK") return { label: "Chờ Ngân hàng", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" };
+  if (ball === "DEVOPS") return { label: "Chờ DevOps/Core", cls: "bg-rose-50 text-rose-700 border-rose-200" };
+  return null;
+}
+
 function resetTaskFilters() {
   activeTaskStatusFilter = 'ALL';
   activeTaskTypeFilter = 'ALL';
   const sInput = document.getElementById("filter-task-search");
   const mSel = document.getElementById("filter-task-merchant");
   const pSel = document.getElementById("filter-task-priority");
+  const bSel = document.getElementById("filter-task-ball");
   if (sInput) sInput.value = "";
   if (mSel) mSel.value = "ALL";
   if (pSel) pSel.value = "ALL";
+  if (bSel) bSel.value = "ALL";
   filterTasksByType('ALL');
   filterTasksByStatus('ALL');
 }
@@ -248,6 +257,9 @@ function renderTasksList() {
     const merchant = proj ? state.merchants.find(m => m.id === proj.merchant_id) : null;
     const isDone = t.stage === 'STAGE_DONE';
     const overdueDays = getTaskOverdueDays(t);
+    const ballMeta = getBallInCourtBadge(t.ball_in_court);
+    const subTotal = Array.isArray(t.subtasks) ? t.subtasks.length : 0;
+    const subDone = subTotal > 0 ? t.subtasks.filter(s => s.done).length : 0;
     return `
       <div class="px-3.5 py-2.5 rounded-xl border ${overdueDays > 0 ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200 bg-white'} flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:border-teal-400 transition text-xs">
         <div class="flex items-center space-x-2.5 min-w-0 flex-1">
@@ -256,6 +268,8 @@ function renderTasksList() {
           </button>
           <span class="font-bold truncate ${isDone ? 'line-through text-slate-400' : 'text-slate-800'}">${t.title}</span>
           <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${merchant ? merchant.name : 'Nội bộ'}</span>
+          ${ballMeta ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${ballMeta.cls}">${ballMeta.label}</span>` : ''}
+          ${subTotal > 0 ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-700 shrink-0">${subDone}/${subTotal} mục</span>` : ''}
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span class="text-[11px] ${overdueDays > 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${t.due_date || ''}${overdueDays > 0 ? ' (Trễ ' + overdueDays + 'd)' : ''}</span>
@@ -279,6 +293,7 @@ function renderTasksList() {
 function getFilteredTasks() {
   refreshTasksOverdueFlags();
   const priority = document.getElementById("filter-task-priority")?.value || "ALL";
+  const ballFilter = document.getElementById("filter-task-ball")?.value || "ALL";
   const merchantFilter = document.getElementById("filter-task-merchant")?.value || "ALL";
   const searchQ = (document.getElementById("filter-task-search")?.value || "").trim().toLowerCase();
 
@@ -288,6 +303,7 @@ function getFilteredTasks() {
     .filter(t => {
       if (activeTaskTypeFilter !== 'ALL' && t.type !== activeTaskTypeFilter) return false;
       if (priority !== 'ALL' && t.priority !== priority) return false;
+      if (ballFilter !== 'ALL' && (t.ball_in_court || 'INTERNAL') !== ballFilter) return false;
 
       if (activeTaskStatusFilter === 'OPEN' && t.stage === 'STAGE_DONE') return false;
       if (activeTaskStatusFilter === 'DONE' && t.stage !== 'STAGE_DONE') return false;
@@ -395,7 +411,11 @@ function renderTasksCards() {
             }
             ${proj ? `<span class="text-slate-400 truncate max-w-[210px]">• ${proj.title}</span>` : ''}
           </div>
-          <p class="text-[10px] text-slate-400 mt-1">Phụ trách: <span class="font-semibold text-slate-600">${t.pic || 'Bryan'}</span></p>
+          <p class="text-[10px] text-slate-400 mt-1 flex items-center flex-wrap gap-1.5">
+            <span>Phụ trách: <span class="font-semibold text-slate-600">${t.pic || 'Bryan'}</span></span>
+            ${(() => { const bm = getBallInCourtBadge(t.ball_in_court); return bm ? `<span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${bm.cls}">${bm.label}</span>` : ''; })()}
+            ${Array.isArray(t.subtasks) && t.subtasks.length > 0 ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[9px] font-bold">${t.subtasks.filter(s => s.done).length}/${t.subtasks.length} mục con</span>` : ''}
+          </p>
         </div>
 
         <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] gap-2">

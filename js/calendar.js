@@ -94,8 +94,9 @@ function getAllCalendarEvents() {
 
   // 1. Lịch họp
   if (calendarFilter === "ALL" || calendarFilter === "MEETING") {
+    const fallbackTodayIso = getCalendarTodayInfo().iso;
     (state.meetings || []).forEach(mt => {
-      const d = mt.date || "2026-11-21";
+      const d = mt.date || fallbackTodayIso;
       events.push({
         id: mt.id,
         kind: "MEETING",
@@ -317,14 +318,24 @@ function renderCalendarDayDetails() {
 
   listEl.innerHTML = events.map(ev => {
     if (ev.kind === "MEETING") {
+      const mt = ev.raw || {};
       return `
-        <div class="p-3 rounded-xl bg-teal-50/50 border border-teal-200 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-teal-100 text-teal-800">🟢 LỊCH HỌP • ${ev.time}</span>
-            <button onclick="deleteMeeting('${ev.id}')" class="text-slate-400 hover:text-rose-600 p-0.5" title="Xóa lịch"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        <div class="p-3 rounded-xl bg-teal-50/50 border border-teal-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-teal-100 text-teal-800">LỊCH HỌP • ${ev.time}</span>
+            <div class="flex items-center gap-1">
+              ${mt.meeting_url ? `<a href="${mt.meeting_url}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold">Mở link họp</a>` : ""}
+              <button onclick="openEditMeetingModal('${ev.id}')" class="text-slate-500 hover:text-teal-700 p-1" title="Sửa lịch & Biên bản"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+              <button onclick="deleteMeeting('${ev.id}')" class="text-slate-400 hover:text-rose-600 p-1" title="Xóa lịch"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
           </div>
           <div class="text-xs font-bold text-slate-900">${ev.title}</div>
           <div class="text-[11px] text-slate-500">${ev.sub}</div>
+          ${mt.mom_notes ? `<div class="p-2 rounded-lg bg-white/80 border border-teal-200/70 text-[11px] text-slate-700 whitespace-pre-line">${mt.mom_notes}</div>` : ""}
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            ${mt.mom_notes ? `<button type="button" onclick="convertMeetingMomToTasks('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-teal-200 text-teal-800 text-[10px] font-bold">Chuyển MoM → Task</button>` : ""}
+            <button type="button" onclick="copyMeetingRecapEmail('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold">Copy Email Recap</button>
+          </div>
         </div>
       `;
     }

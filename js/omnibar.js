@@ -212,6 +212,42 @@ function parseOmnibarDueDate(raw) {
     base.setDate(base.getDate() + 1);
     return { iso: toIso(base), label: "Ngày mai" };
   }
+  if (lower.includes("ngày mốt") || /\bmốt\b/.test(lower)) {
+    base.setDate(base.getDate() + 2);
+    return { iso: toIso(base), label: "Ngày mốt" };
+  }
+  const afterDaysMatch = lower.match(/sau\s+(\d{1,2})\s+ngày/);
+  if (afterDaysMatch) {
+    const n = parseInt(afterDaysMatch[1], 10);
+    base.setDate(base.getDate() + n);
+    return { iso: toIso(base), label: `Sau ${n} ngày` };
+  }
+  if (lower.includes("cuối tháng")) {
+    const endOfMonth = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+    return { iso: toIso(endOfMonth), label: "Cuối tháng" };
+  }
+  const weekdayMap = [
+    { re: /\b(chủ nhật|cn)\b/, day: 0, label: "Chủ Nhật" },
+    { re: /\b(thứ\s*2|t2)\b/, day: 1, label: "Thứ 2" },
+    { re: /\b(thứ\s*3|t3)\b/, day: 2, label: "Thứ 3" },
+    { re: /\b(thứ\s*4|t4)\b/, day: 3, label: "Thứ 4" },
+    { re: /\b(thứ\s*5|t5)\b/, day: 4, label: "Thứ 5" },
+    { re: /\b(thứ\s*6|t6)\b/, day: 5, label: "Thứ 6" },
+    { re: /\b(thứ\s*7|t7)\b/, day: 6, label: "Thứ 7" }
+  ];
+  for (const w of weekdayMap) {
+    if (w.re.test(lower)) {
+      let delta = (w.day - base.getDay() + 7) % 7;
+      if (delta === 0) delta = 7;
+      if (lower.includes("tuần sau")) delta += 7;
+      base.setDate(base.getDate() + delta);
+      return { iso: toIso(base), label: w.label };
+    }
+  }
+  if (lower.includes("tuần sau")) {
+    base.setDate(base.getDate() + 7);
+    return { iso: toIso(base), label: "Tuần sau" };
+  }
   if (lower.includes("tuần này") || lower.includes("cuối tuần")) {
     base.setDate(base.getDate() + 3);
     return { iso: toIso(base), label: "Tuần này" };
@@ -227,6 +263,65 @@ function parseOmnibarDueDate(raw) {
     return { iso: `${yyyyNum}-${mm}-${dd}`, label: `${dd}/${mm}/${yyyyNum}` };
   }
   return { iso: toIso(base), label: "Hôm nay" };
+}
+
+/** Checks whether an Omnibar command expresses a meeting or appointment intent. */
+function isOmnibarMeetingCommand(raw) {
+  const lower = String(raw || "").trim().toLowerCase();
+  if (!lower || lower.includes("tạo task") || lower.includes("tạo việc") || lower.includes("thêm việc")) return false;
+  if (/(^|\s)(họp|lịch họp|hẹn|lịch hẹn|cuộc hẹn|đặt lịch|meeting)\b/i.test(lower)) return true;
+  const hasDateOrTime = /\b\d{1,2}[:h]\d{0,2}\b/i.test(lower) || /\b(ngày mốt|ngày mai|hôm nay|tuần sau|cuối tháng|thứ\s*[2-7]|chủ nhật|\d{1,2}\/\d{1,2})\b/i.test(lower);
+  return /\bgặp\b/i.test(lower) && hasDateOrTime;
+}
+
+/** Parses date, time, partner, and cleaned title from an Omnibar meeting/appointment command. */
+function parseOmnibarMeetingCommand(raw) {
+  const cmd = String(raw || "").trim();
+  const lower = cmd.toLowerCase();
+  const dueInfo = parseOmnibarDueDate(cmd);
+
+  let meetTime = "Trong ngày";
+  const timeMatch = cmd.match(/\b(\d{1,2})[:h](\d{0,2})(?:\s*(chiều|tối|pm|sáng|am))?\b/i);
+  if (timeMatch) {
+    let hhNum = parseInt(timeMatch[1], 10);
+    const min = timeMatch[2] ? timeMatch[2].padStart(2, "0") : "00";
+    const meridiem = (timeMatch[3] || "").toLowerCase();
+    if ((meridiem === "chiều" || meridiem === "tối" || meridiem === "pm") && hhNum < 12) hhNum += 12;
+    else if ((meridiem === "sáng" || meridiem === "am") && hhNum === 12) hhNum = 0;
+    meetTime = `${String(Math.min(23, Math.max(0, hhNum))).padStart(2, "0")}:${min}`;
+  }
+
+  let matchedPartner = "";
+  const matchedMerchants = typeof findMatchingMerchantsFromOmnibarText === "function" ? findMatchingMerchantsFromOmnibarText(cmd) : [];
+  if (matchedMerchants.length > 0) {
+    matchedPartner = matchedMerchants[0].brand_name || matchedMerchants[0].name;
+  } else if (typeof onboardingList !== "undefined") {
+    const foundOb = onboardingList.find(o => lower.includes((o.brand_name || o.merchant_name || "").toLowerCase()) || lower.includes((o.merchant_name || "").toLowerCase()));
+    if (foundOb) matchedPartner = foundOb.brand_name || foundOb.merchant_name;
+  }
+  if (!matchedPartner) {
+    const withMatch = cmd.match(/(?:với|cùng|gặp|hẹn|họp)\s+([A-ZÀ-Ỹ][\wÀ-ỹ&.\-]+(?:\s+[A-ZÀ-Ỹ][\wÀ-ỹ&.\-]+){0,3})/);
+    if (withMatch && !/^(ngày|lúc|hôm|tuần|thứ|chủ)\b/i.test(withMatch[1])) {
+      matchedPartner = withMatch[1].trim();
+    }
+  }
+
+  let meetTitle = cmd
+    .replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g, "")
+    .replace(/\b(\d{1,2})[:h](\d{0,2})(?:\s*(?:chiều|tối|pm|sáng|am))?\b/gi, "")
+    .replace(/\b(sau\s+\d+\s+ngày|ngày\s+mốt|ngày\s+kia|ngày\s+mai|hôm\s+nay|tuần\s+sau|tuần\s+này|cuối\s+tuần|cuối\s+tháng|thứ\s*[2-7]|chủ\s+nhật|lịch\s+họp|lịch\s+hẹn|cuộc\s+hẹn|đặt\s+lịch|lúc|chiều|sáng|tối)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (meetTitle) meetTitle = meetTitle.charAt(0).toUpperCase() + meetTitle.slice(1);
+  if (!meetTitle) meetTitle = (lower.includes("hẹn") ? "Hẹn đối tác" : "Họp đối tác") + (matchedPartner ? " " + matchedPartner : "");
+
+  return {
+    dateIso: dueInfo.iso,
+    dateLabel: dueInfo.label,
+    time: meetTime,
+    partner: matchedPartner,
+    title: meetTitle
+  };
 }
 
 function findMatchingMerchantsFromOmnibarText(raw) {
@@ -443,6 +538,34 @@ function handleOmnibarLivePreview(raw) {
     }
   }
 
+  // -0.5. Tra cứu MCC nhanh từ Omnibar: "mcc <từ khóa>" hoặc "tra cứu mcc <từ khóa>"
+  if (/^(tra\s*cứu\s*mcc|mcc)\b/i.test(lower)) {
+    const qMcc = val.replace(/^(tra\s*cứu\s*mcc|mcc)\s*/i, "").trim();
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold">Tra cứu MCC Online STB</span>`);
+    if (qMcc) chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-bold">${qMcc}</span>`);
+    if (typeof searchStbMccGroups === "function") {
+      const groups = searchStbMccGroups(qMcc, "ALL").slice(0, 3);
+      if (groups.length > 0) {
+        suggHtml = `<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider pt-1">Khớp nhanh MCC (Enter để mở bảng tra cứu):</div>` +
+          groups.map(g => `<button type="button" onclick="quickSearchMccKeyword('${g.code}'); navigateTo('MCC'); hideOmnibarPreview();" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 border border-slate-200/80 flex items-center justify-between text-left text-xs transition"><span class="font-bold text-slate-800 truncate"><code class="font-mono text-teal-700 mr-1.5">${g.code}</code>${g.mccName || "Mã MCC STB"}</span><span class="text-[10px] font-bold text-slate-500 shrink-0">${g.items.length} đối tác</span></button>`).join("");
+      }
+    }
+    tokensEl.innerHTML = chips.join("");
+    if (suggEl) suggEl.innerHTML = suggHtml;
+    box.classList.remove("hidden");
+    return;
+  }
+
+  // -0.4. Tạm dừng / Tiếp tục SLA Onboarding: "tạm dừng sla <tên chuỗi>" / "tiếp tục sla <tên chuỗi>"
+  if (/^(tạm\s*dừng\s*sla|pause\s*sla|tiếp\s*tục\s*sla|resume\s*sla)\b/i.test(lower)) {
+    const isResume = /^(tiếp\s*tục\s*sla|resume\s*sla)\b/i.test(lower);
+    chips.push(`<span class="px-2 py-0.5 rounded-md ${isResume ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'} border font-bold">${isResume ? '▶ Tiếp tục đồng hồ SLA' : '⏸ Tạm dừng đồng hồ SLA'}</span>`);
+    tokensEl.innerHTML = chips.join("");
+    if (suggEl) suggEl.innerHTML = "";
+    box.classList.remove("hidden");
+    return;
+  }
+
   // 0. Lệnh GO LIVE nhanh: "go live [Tên thương hiệu / Tên đối tác]"
   if (/^(go\s*-?\s*live|golive|bàn giao)\b/i.test(lower)) {
     const qName = val.replace(/^(go\s*-?\s*live|golive|bàn giao)\s*/i, "").trim();
@@ -477,21 +600,18 @@ function handleOmnibarLivePreview(raw) {
     const chLabel = (typeof SOP_CHANNELS !== "undefined" && SOP_CHANNELS[parsedOb.channelKey]) ? SOP_CHANNELS[parsedOb.channelKey].label : parsedOb.channelKey;
     chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">Kênh: ${chLabel}</span>`);
   }
-  // 2. Đặt lịch họp
-  else if ((lower.startsWith("họp") || lower.includes("lịch họp")) && !lower.includes("tạo task")) {
-    chips.push(`<span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 font-bold">📅 Tạo lịch họp</span>`);
-    const tMatch = val.match(/\b(\d{1,2})[:h](\d{0,2})\b/i);
-    if (tMatch) {
-      const hh = String(parseInt(tMatch[1], 10)).padStart(2, "0");
-      const mm = tMatch[2] ? tMatch[2].padStart(2, "0") : "00";
-      chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">🕒 ${hh}:${mm}</span>`);
+  // 2. Đặt lịch họp / cuộc hẹn
+  else if (isOmnibarMeetingCommand(val)) {
+    const parsedMeet = parseOmnibarMeetingCommand(val);
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 font-bold">📅 Tạo lịch hẹn / họp</span>`);
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-bold">📝 ${parsedMeet.title}</span>`);
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">📆 ${parsedMeet.dateLabel} (${parsedMeet.dateIso})</span>`);
+    if (parsedMeet.time && parsedMeet.time !== "Trong ngày") {
+      chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">🕒 ${parsedMeet.time}</span>`);
     }
-    const dMatch = val.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
-    if (dMatch) {
-      chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">📆 ${dMatch[0]}</span>`);
+    if (parsedMeet.partner) {
+      chips.push(`<span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 font-bold">🏢 ${parsedMeet.partner}</span>`);
     }
-    const mFound = state.merchants.find(m => lower.includes(m.name.toLowerCase()) || lower.includes(m.alias.replace("@","").toLowerCase()));
-    if (mFound) chips.push(`<span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 font-bold">🏢 ${mFound.name}</span>`);
   }
   // 2.5 Hoàn thành nhanh Task: "xong task [tên]" / "xong việc [tên]" -> Hiện danh sách task chưa xong để chọn ngay!
   else if (/^(xong|hoàn thành|done)\s+(task|việc|nhiệm vụ|todo)\b/i.test(lower)) {
@@ -724,6 +844,40 @@ async function handleCommandSubmit(e) {
 async function executeSingleOmnibarStep(cmd, stepCtx, isBatch) {
   const lower = cmd.toLowerCase();
 
+  // -0.5. LỆNH TRA CỨU MCC NHANH: "mcc <từ khóa>" / "tra cứu mcc <từ khóa>"
+  if (/^(tra\s*cứu\s*mcc|mcc)\b/i.test(lower)) {
+    const qMcc = cmd.replace(/^(tra\s*cứu\s*mcc|mcc)\s*/i, "").trim();
+    if (typeof quickSearchMccKeyword === "function") quickSearchMccKeyword(qMcc);
+    if (typeof navigateTo === "function" && !isBatch) navigateTo("MCC");
+    return `MCC "${qMcc || "Tất cả"}"`;
+  }
+
+  // -0.4. LỆNH TẠM DỪNG / TIẾP TỤC SLA ONBOARDING
+  if (/^(tạm\s*dừng\s*sla|pause\s*sla|tiếp\s*tục\s*sla|resume\s*sla)\b/i.test(lower)) {
+    const isResume = /^(tiếp\s*tục\s*sla|resume\s*sla)\b/i.test(lower);
+    const rest = cmd.replace(/^(tạm\s*dừng\s*sla|pause\s*sla|tiếp\s*tục\s*sla|resume\s*sla)\s*/i, "").trim();
+    const targetOb = (typeof findOnboardingByBrandOrName === "function" ? findOnboardingByBrandOrName(rest) : null)
+      || (typeof onboardingList !== "undefined" ? (onboardingList.find(o => o.id === activeOnboardingId) || onboardingList.find(o => !o.graduated)) : null);
+    if (targetOb) {
+      if (isResume) {
+        targetOb.sla_paused_at = "";
+        targetOb.sla_paused_reason = "";
+        targetOb.sla_pause_owner = "";
+      } else {
+        targetOb.sla_paused_at = new Date().toISOString();
+        targetOb.sla_pause_owner = "Đối tác";
+        targetOb.sla_paused_reason = rest || "Chờ phản hồi từ đối tác";
+      }
+      if (typeof saveOnboardingStorage === "function") saveOnboardingStorage();
+      if (typeof renderOnboardingView === "function") renderOnboardingView();
+      if (!isBatch && typeof navigateTo === "function") navigateTo("ONBOARDING");
+      if (!isBatch && typeof showToast === "function") {
+        showToast(isResume ? `✓ Đã tiếp tục SLA cho ${targetOb.merchant_name}` : `⏸ Đã tạm dừng SLA cho ${targetOb.merchant_name}`);
+      }
+      return `${isResume ? "Tiếp tục" : "Tạm dừng"} SLA ${targetOb.merchant_name}`;
+    }
+  }
+
   // 0. LỆNH GO LIVE TỰ ĐỘNG: "go live [Tên thương hiệu / Tên đối tác]"
   if (/^(go\s*-?\s*live|golive|bàn giao)\b/i.test(lower)) {
     const qName = cmd.replace(/^(go\s*-?\s*live|golive|bàn giao)\s*/i, "").trim();
@@ -774,7 +928,7 @@ async function executeSingleOmnibarStep(cmd, stepCtx, isBatch) {
   // 0B. TỰ ĐỘNG TICK XONG TỚI BƯỚC ONBOARDING (ATTIO CONTEXT & ROLLUP ENGINE)
   const attioPrecheck = typeof resolveAttioCommandTarget === "function" ? resolveAttioCommandTarget(cmd) : null;
   const hasOnboardingDoneCue = /\b(xong|hoàn thành|done|đã duyệt|duyệt|đã trình|đã gửi|đã làm|tới)\b/i.test(lower) || /\bb\d{1,2}\b/i.test(lower) || /\bbước\s*\d{1,2}\b/i.test(lower) || (attioPrecheck && attioPrecheck.targetStepNo !== null);
-  if (hasOnboardingDoneCue && !lower.includes("tạo task") && !lower.includes("khẩn cấp") && !lower.includes("blocker") && !lower.startsWith("họp")) {
+  if (hasOnboardingDoneCue && !lower.includes("tạo task") && !lower.includes("khẩn cấp") && !lower.includes("blocker") && !isOmnibarMeetingCommand(cmd)) {
     const resolved = attioPrecheck || { targetOb: null, targetStepNo: null };
     if (resolved.targetOb && resolved.targetStepNo) {
       const targetOb = resolved.targetOb;
@@ -862,51 +1016,13 @@ async function executeSingleOmnibarStep(cmd, stepCtx, isBatch) {
     }
   }
 
-  // 2B. Tạo Lịch Họp Nhanh Qua NLP (VD: "Họp Recurring Highlands 13h 23/11/2026")
-  if ((lower.startsWith("họp") || lower.includes("lịch họp")) && !lower.includes("tạo task")) {
-    // 1. Trích xuất Ngày (DD/MM/YYYY, DD/MM, ngày mai, hôm nay)
-    let meetDate = "2026-11-21";
-    const dateMatch = cmd.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
-    if (dateMatch) {
-      const dd = String(parseInt(dateMatch[1], 10)).padStart(2, "0");
-      const mm = String(parseInt(dateMatch[2], 10)).padStart(2, "0");
-      let yyyy = dateMatch[3] || "2026";
-      if (yyyy.length === 2) yyyy = "20" + yyyy;
-      meetDate = `${yyyy}-${mm}-${dd}`;
-    } else if (lower.includes("ngày mai") || lower.includes("mai")) {
-      meetDate = "2026-11-22";
-    }
-
-    // 2. Trích xuất Giờ (13h, 13h30, 14:30)
-    const timeMatch = cmd.match(/\b(\d{1,2})[:h](\d{0,2})\b/i);
-    let meetTime = "Trong ngày";
-    if (timeMatch) {
-      const hh = String(parseInt(timeMatch[1], 10)).padStart(2, "0");
-      const min = timeMatch[2] ? timeMatch[2].padStart(2, "0") : "00";
-      meetTime = `${hh}:${min}`;
-    }
-
-    // 3. Tự động nhận diện Đối Tác trong câu
-    let matchedPartner = "";
-    const foundMerchant = state.merchants.find(m =>
-      lower.includes(m.name.toLowerCase()) ||
-      lower.includes(m.alias.replace("@", "").toLowerCase())
-    );
-    if (foundMerchant) {
-      matchedPartner = foundMerchant.name;
-    } else {
-      const foundOb = onboardingList.find(o => lower.includes(o.merchant_name.toLowerCase()));
-      if (foundOb) matchedPartner = foundOb.merchant_name;
-    }
-
-    // 4. Làm sạch tiêu đề cuộc họp
-    let meetTitle = cmd
-      .replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g, "")
-      .replace(/\b(\d{1,2})[:h](\d{0,2})\b/gi, "")
-      .replace(/\b(lịch họp|lúc|ngày mai|hôm nay|ngày)\b/gi, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!meetTitle) meetTitle = "Họp đối tác" + (matchedPartner ? " " + matchedPartner : "");
+  // 2B. Tạo Lịch Họp / Lịch Hẹn Nhanh Qua NLP (VD: "ngày mốt hẹn với Vietcombank lúc 2h")
+  if (isOmnibarMeetingCommand(cmd)) {
+    const parsedMeet = parseOmnibarMeetingCommand(cmd);
+    const meetDate = parsedMeet.dateIso;
+    const meetTime = parsedMeet.time;
+    const matchedPartner = parsedMeet.partner;
+    const meetTitle = parsedMeet.title;
 
     state.meetings.push({
       id: "mt-" + Date.now().toString().slice(-4),

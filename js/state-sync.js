@@ -531,7 +531,10 @@ async function syncDataFromGoogleSheets() {
     if (Array.isArray(data.folders)) state.folders = data.folders;
     if (Array.isArray(data.onboarding) && typeof onboardingList !== "undefined") {
       onboardingList = data.onboarding;
-      if (typeof saveOnboardingStorage === "function") saveOnboardingStorage();
+      if (typeof saveOnboardingStorage === "function") saveOnboardingStorage(true);
+    }
+    if (Array.isArray(data.mcc_master) && typeof syncCustomMccFromCloud === "function") {
+      syncCustomMccFromCloud(data.mcc_master);
     }
     localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
     captureSyncedSnapshot();

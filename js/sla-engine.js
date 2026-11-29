@@ -14,26 +14,50 @@ const SLA_BUSINESS_POLICY = {
   hoursPerDay: 8
 };
 
-// Cấu hình định mức 18 bước chuẩn (Mục 2 & Mục 5 Đặc tả SLA)
+// Cấu hình định mức theo semantic step_key (áp dụng chuẩn cho cả POS 15b, POS_PAYLINK 18b, POS_PGW 18b, PGW 19b)
+const SLA_KEY_CONFIG = {
+  MAKE_CONTRACT:   { hours: 8,  type: "CUNG", startRule: "PROJECT_INIT", note: "Khởi tạo dự án" },
+  SUBMIT_CMS:      { hours: 8,  type: "CUNG", startRule: "AFTER_PREV" },
+  TBP_APPROVE:     { hours: 16, type: "CUNG", startRule: "AFTER_PREV", note: "TBP duyệt tối đa 2 ngày" },
+  UPLOAD_PDF:      { hours: 8,  type: "CUNG", startRule: "AFTER_PREV" },
+  CORE_INTRO:      { hours: 8,  type: "CUNG", startRule: "AFTER_KEY", prevKey: "UPLOAD_PDF" },
+  FC_APPROVE:      { hours: 32, type: "CUNG", startRule: "T_PLUS_1_AFTER_KEY", prevKey: "UPLOAD_PDF", note: "FC duyệt tối đa 4 ngày từ T+1" },
+  LC_APPROVE:      { hours: 32, type: "CUNG", startRule: "T_PLUS_1_AFTER_KEY", prevKey: "UPLOAD_PDF", note: "LC duyệt tối đa 4 ngày từ T+1" },
+  BGD_SIGN:        { hours: 16, type: "CUNG", startRule: "AFTER_FC_AND_LC", depsKeys: ["FC_APPROVE", "LC_APPROVE"] },
+  SEND_PARTNER:    { hours: 24, type: "CUNG", startRule: "AFTER_PREV" },
+  PGW_UAT:         { hours: 16, type: "CUNG", startRule: "AFTER_PREV" },
+  BM03_POS:        { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  CONFIG_REQUEST:  { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  SETUP_ACCOUNT:   { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  CORE_GOLIVE:     { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  SERVICE_FEE_5:   { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  ASM_INSTALLMENT: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  DEVOPS_MAPPING:  { hours: 4,  type: "CUNG", startRule: "AFTER_PREV" },
+  ASM_BM01_SOFT:   { hours: 40, type: "MEM",  startRule: "AFTER_KEY", prevKey: "DEVOPS_MAPPING", softSla: true, note: "Trễ hạn không tính blocker" },
+  TRAINING:        { hours: 16, type: "CUNG", startRule: "AFTER_KEY", prevKey: "DEVOPS_MAPPING" },
+  SCAN_CONTRACT:   { hours: 8,  type: "CUNG", startRule: "AFTER_KEY", prevKey: "TRAINING" }
+};
+
+// Fallback theo số bước (giữ tương thích ngược)
 const SLA_STEP_CONFIG = {
-  1:  { hours: 8,  type: "CUNG", startRule: "PROJECT_INIT", note: "Khởi tạo dự án" },
-  2:  { hours: 8,  type: "CUNG", startRule: "AFTER_PREV", prev: 1 },
-  3:  { hours: 16, type: "CUNG", startRule: "AFTER_PREV", prev: 2, note: "TBP duyệt tối đa 2 ngày" },
-  4:  { hours: 8,  type: "CUNG", startRule: "AFTER_PREV", prev: 3 },
-  5:  { hours: 32, type: "CUNG", startRule: "T_PLUS_1_AFTER_4", prev: 4, note: "FC duyệt tối đa 4 ngày từ T+1" },
-  6:  { hours: 32, type: "CUNG", startRule: "T_PLUS_1_AFTER_4", prev: 4, note: "LC duyệt tối đa 4 ngày từ T+1" },
-  7:  { hours: 16, type: "CUNG", startRule: "AFTER_5_AND_6", deps: [5, 6] },
-  8:  { hours: 24, type: "CUNG", startRule: "AFTER_PREV", prev: 7 },
-  9:  { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 8 },
-  10: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 9 },
-  11: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 10 },
-  12: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 11 },
-  13: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 12 },
-  14: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 13 },
-  15: { hours: 4,  type: "CUNG", startRule: "AFTER_PREV", prev: 14 },
-  16: { hours: 40, type: "MEM",  startRule: "AFTER_PREV", prev: 15, softSla: true, note: "Trễ hạn không tính blocker" },
-  17: { hours: 16, type: "CUNG", startRule: "AFTER_PREV", prev: 15 },
-  18: { hours: 8,  type: "CUNG", startRule: "AFTER_PREV", prev: 17 }
+  1:  SLA_KEY_CONFIG.MAKE_CONTRACT,
+  2:  SLA_KEY_CONFIG.SUBMIT_CMS,
+  3:  SLA_KEY_CONFIG.TBP_APPROVE,
+  4:  SLA_KEY_CONFIG.UPLOAD_PDF,
+  5:  SLA_KEY_CONFIG.FC_APPROVE,
+  6:  SLA_KEY_CONFIG.LC_APPROVE,
+  7:  SLA_KEY_CONFIG.BGD_SIGN,
+  8:  SLA_KEY_CONFIG.SEND_PARTNER,
+  9:  SLA_KEY_CONFIG.BM03_POS,
+  10: SLA_KEY_CONFIG.CONFIG_REQUEST,
+  11: SLA_KEY_CONFIG.SETUP_ACCOUNT,
+  12: SLA_KEY_CONFIG.CORE_GOLIVE,
+  13: SLA_KEY_CONFIG.SERVICE_FEE_5,
+  14: SLA_KEY_CONFIG.ASM_INSTALLMENT,
+  15: SLA_KEY_CONFIG.DEVOPS_MAPPING,
+  16: SLA_KEY_CONFIG.ASM_BM01_SOFT,
+  17: SLA_KEY_CONFIG.TRAINING,
+  18: SLA_KEY_CONFIG.SCAN_CONTRACT
 };
 
 function isBusinessDay(date) {
@@ -128,18 +152,27 @@ function diffBusinessHours(fromDate, toDate) {
   return sign * (totalMins / 60);
 }
 
-// Tính toán lại toàn bộ SLA cho một dự án Onboarding (T+1 cho B5/B6, B5+B6 cho B7, B16 mềm, trần 22 ngày)
+// Tính toán lại toàn bộ SLA cho một dự án Onboarding (T+1 cho FC/LC, BGD chờ FC+LC, ASM BM01 mềm, trần 22 ngày, Clock-Pause)
 function evaluateOnboardingSla(obRecord, nowDate = new Date()) {
   if (!obRecord || !Array.isArray(obRecord.tasks)) {
-    return { dotColor: "green", dotLabel: "Đúng tiến độ", stepSla: {}, capWarning: null, overdueCount: 0, warningCount: 0 };
+    return { dotColor: "green", dotLabel: "Đúng tiến độ", stepSla: {}, capWarning: null, overdueCount: 0, warningCount: 0, isPaused: false };
   }
 
+  const pausedDate = obRecord.sla_paused_at ? new Date(obRecord.sla_paused_at) : null;
+  const isPaused = !!(pausedDate && !isNaN(pausedDate.getTime()) && !obRecord.graduated);
+  const effectiveNow = isPaused ? pausedDate : nowDate;
+
   const byNo = {};
-  obRecord.tasks.forEach(t => { byNo[t.step_no] = t; });
+  const byKey = {};
+  obRecord.tasks.forEach(t => {
+    byNo[t.step_no] = t;
+    const tKey = typeof resolveSopStepKey === "function" ? resolveSopStepKey(obRecord.channel, t.step_no, t) : t.key;
+    if (tKey) byKey[tKey] = t;
+  });
 
   const b1 = byNo[1];
   if (b1 && b1.status === "DONE" && !obRecord.project_start_date) {
-    obRecord.project_start_date = b1.completed_at || nowDate.toISOString();
+    obRecord.project_start_date = b1.completed_at || effectiveNow.toISOString();
   }
 
   const stepSla = {};
@@ -147,33 +180,42 @@ function evaluateOnboardingSla(obRecord, nowDate = new Date()) {
   let warningCount = 0;
 
   obRecord.tasks.forEach(t => {
-    const cfg = SLA_STEP_CONFIG[t.step_no] || { hours: 8, type: "CUNG", startRule: "AFTER_PREV", prev: t.step_no - 1 };
+    const tKey = typeof resolveSopStepKey === "function" ? resolveSopStepKey(obRecord.channel, t.step_no, t) : t.key;
+    const cfg = (tKey && SLA_KEY_CONFIG[tKey]) || SLA_STEP_CONFIG[t.step_no] || { hours: 8, type: "CUNG", startRule: "AFTER_PREV", prev: t.step_no - 1 };
     const isSoft = !!cfg.softSla || cfg.type === "MEM";
 
     // Xác định thời điểm bắt đầu (started_at) theo đúng quy tắc phụ thuộc
     let startedAt = t.started_at ? new Date(t.started_at) : null;
     let activated = false;
 
-    if (t.step_no === 1) {
+    if (t.step_no === 1 || cfg.startRule === "PROJECT_INIT") {
       activated = true;
       if (!startedAt) {
         startedAt = obRecord.created_at ? new Date(obRecord.created_at) : snapToBusinessHour(nowDate);
       }
-    } else if (cfg.startRule === "T_PLUS_1_AFTER_4") {
-      const b4 = byNo[4];
-      if (b4 && b4.status === "DONE") {
+    } else if (cfg.startRule === "T_PLUS_1_AFTER_KEY" || cfg.startRule === "T_PLUS_1_AFTER_4") {
+      const refTask = (cfg.prevKey && byKey[cfg.prevKey]) || byNo[4];
+      if (refTask && refTask.status === "DONE") {
         activated = true;
-        const b4Done = b4.completed_at ? new Date(b4.completed_at) : nowDate;
-        startedAt = getNextBusinessDayStart(b4Done);
+        const refDone = refTask.completed_at ? new Date(refTask.completed_at) : nowDate;
+        startedAt = getNextBusinessDayStart(refDone);
       }
-    } else if (cfg.startRule === "AFTER_5_AND_6") {
-      const b5 = byNo[5];
-      const b6 = byNo[6];
-      if (b5 && b5.status === "DONE" && b6 && b6.status === "DONE") {
+    } else if (cfg.startRule === "AFTER_FC_AND_LC" || cfg.startRule === "AFTER_5_AND_6") {
+      const fcTask = byKey["FC_APPROVE"] || byNo[5];
+      const lcTask = byKey["LC_APPROVE"] || byNo[6];
+      if (fcTask && fcTask.status === "DONE" && lcTask && lcTask.status === "DONE") {
         activated = true;
-        const d5 = b5.completed_at ? new Date(b5.completed_at) : nowDate;
-        const d6 = b6.completed_at ? new Date(b6.completed_at) : nowDate;
+        const d5 = fcTask.completed_at ? new Date(fcTask.completed_at) : nowDate;
+        const d6 = lcTask.completed_at ? new Date(lcTask.completed_at) : nowDate;
         startedAt = snapToBusinessHour(d5 > d6 ? d5 : d6);
+      }
+    } else if (cfg.startRule === "AFTER_KEY" && cfg.prevKey && byKey[cfg.prevKey]) {
+      const prevKeyTask = byKey[cfg.prevKey];
+      if (prevKeyTask.status === "DONE") {
+        activated = true;
+        if (!startedAt) {
+          startedAt = snapToBusinessHour(prevKeyTask.completed_at ? new Date(prevKeyTask.completed_at) : nowDate);
+        }
       }
     } else {
       const prevTask = byNo[cfg.prev || (t.step_no - 1)];
@@ -198,7 +240,7 @@ function evaluateOnboardingSla(obRecord, nowDate = new Date()) {
     } else if (activated && startedAt) {
       dueAt = addBusinessHours(startedAt, cfg.hours);
       t.due_date = dueAt.toISOString();
-      remainingHours = diffBusinessHours(nowDate, dueAt);
+      remainingHours = diffBusinessHours(effectiveNow, dueAt);
 
       if (isSoft) {
         statusCode = remainingHours < 0 ? "SOFT_WAIT" : "ON_TRACK";
@@ -229,7 +271,7 @@ function evaluateOnboardingSla(obRecord, nowDate = new Date()) {
   let elapsedWorkingDays = 0;
   if (obRecord.project_start_date && !obRecord.graduated) {
     const startDt = new Date(obRecord.project_start_date);
-    elapsedWorkingDays = Math.max(0, Math.floor(diffBusinessHours(startDt, nowDate) / 8));
+    elapsedWorkingDays = Math.max(0, Math.floor(diffBusinessHours(startDt, effectiveNow) / 8));
     if (elapsedWorkingDays >= 20) {
       const daysLeft = Math.max(0, SLA_BUSINESS_POLICY.maxWorkingDays - elapsedWorkingDays);
       capWarning = daysLeft > 0
@@ -240,7 +282,10 @@ function evaluateOnboardingSla(obRecord, nowDate = new Date()) {
 
   let dotColor = "green";
   let dotLabel = "Đúng tiến độ";
-  if (overdueCount > 0) {
+  if (isPaused) {
+    dotColor = "amber";
+    dotLabel = `Tạm dừng SLA (Chờ ${obRecord.sla_pause_owner || "Đối tác"})`;
+  } else if (overdueCount > 0) {
     dotColor = "red";
     dotLabel = `Trễ ${overdueCount} bước SLA`;
   } else if (warningCount > 0 || capWarning) {
@@ -255,7 +300,10 @@ function evaluateOnboardingSla(obRecord, nowDate = new Date()) {
     capWarning,
     elapsedWorkingDays,
     overdueCount,
-    warningCount
+    warningCount,
+    isPaused,
+    pauseOwner: obRecord.sla_pause_owner || "",
+    pauseReason: obRecord.sla_paused_reason || ""
   };
 }
 

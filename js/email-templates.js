@@ -16,7 +16,11 @@ function generatePartnerCodeUpper(brandOrMerchantName) {
 
 function getOnboardingEmailMeta(obRecord) {
   const legalFallback = obRecord?.merchant_name || "Đối Tác Mới";
-  const brand = (obRecord?.brand_name || "").trim() || legalFallback;
+  const aliasClean = (obRecord?.alias || "").replace(/^@/, "").trim();
+  const rawBrand = (obRecord?.brand_name || "").trim() || aliasClean || legalFallback;
+  const brand = rawBrand
+    .replace(/^(công\s*ty\s*(tnhh|cổ\s*phần|cp)|cty\s*(tnhh|cp)|hộ\s*kinh\s*doanh)(\s*(mtv|một\s*thành\s*viên|tm\s*dv|thương\s*mại\s*(?:và\s*)?dịch\s*vụ|đầu\s*tư))*/gi, "")
+    .trim() || rawBrand;
   const saved = obRecord?.email_meta || {};
   const partnerCode = saved.partnerCode || generatePartnerCodeUpper(brand);
   const defaultLegal = /^công\s*ty/i.test(legalFallback) ? legalFallback : `Công ty Cổ phần ${legalFallback}`;
@@ -35,19 +39,21 @@ function getOnboardingEmailMeta(obRecord) {
   };
 }
 
-function buildStepEmailDraft(obRecord, stepNo) {
+function buildStepEmailDraft(obRecord, stepNo, stepKey) {
   const m = getOnboardingEmailMeta(obRecord);
   const tkpyOffline = `PY7_${m.partnerCode}_POS`;
   const tkpyOnline = `PY7_${m.partnerCode}_PGW`;
-  const channelCode = (obRecord?.channel || "POS").trim();
+  const rawCh = (obRecord?.channel || "POS").trim();
+  const channelCode = (/pgw|paylink|online|web|app/i.test(rawCh) && !/pos/i.test(rawCh)) ? "PGW" : "POS";
+  const resolvedKey = stepKey || (typeof resolveSopStepKey === "function" ? resolveSopStepKey(obRecord?.channel, stepNo) : null);
 
-  if (stepNo === 9) {
+  if (resolvedKey === "BM03_POS" || (!resolvedKey && stepNo === 9)) {
     return {
-      stepNo: 9,
-      stepLabel: "Bước B9: Yêu cầu cấp thiết bị SmartPOS (BM_03)",
+      stepNo: stepNo || 9,
+      stepLabel: `Bước B${stepNo || 9}: Yêu cầu cấp thiết bị SmartPOS (BM_03)`,
       to: "ASM Dept <asm.div@vietunion.com.vn>; OP PosHCM <op.poshcm@vietunion.com.vn>; OP PosHN <op.poshn@vietunion.com.vn>",
       cc: "Omni Dept <omni.div@vietunion.com.vn>; Control Fee Group <_ic.fee@vietunion.com.vn>; Technical Terminal Operation <tech.tops@vietunion.com.vn>",
-      subject: `[${m.brand}] Yêu cầu cài đặt TK và Lắp đặt TBTT cho PY7_${m.partnerCode}_${channelCode} _ Đợt 1 (MN&MB)`,
+      subject: `[${m.brand}] Yêu cầu cài đặt TK và Lắp đặt TBTT cho ${tkpyOffline} _ Đợt 1 (MN&MB)`,
       tkpyLabel: `TKPY Offline: ${tkpyOffline}`,
       body: `Dear ASM và T.OP HCM/HN,
 
@@ -65,10 +71,10 @@ Em cảm ơn.`
     };
   }
 
-  if (stepNo === 10) {
+  if (resolvedKey === "CONFIG_REQUEST" || (!resolvedKey && stepNo === 10)) {
     return {
-      stepNo: 10,
-      stepLabel: "Bước B10: Request Cấu Hình Mới xin thông số (BM01 & BM01.01)",
+      stepNo: stepNo || 10,
+      stepLabel: `Bước B${stepNo || 10}: Request Cấu Hình Mới xin thông số (BM01 & BM01.01)`,
       to: "Đội ngũ Kỹ thuật ASM (ASM Team)",
       cc: "Trưởng Bộ Phận (TBP)",
       subject: `[${m.brand}] Request cấu hình đối tác mới`,
@@ -85,10 +91,10 @@ Nhờ Team hỗ trợ cấu hình cho Đối Tác.`
     };
   }
 
-  if (stepNo === 12) {
+  if (resolvedKey === "CORE_GOLIVE" || (!resolvedKey && stepNo === 12)) {
     return {
-      stepNo: 12,
-      stepLabel: "Bước B12: Yêu cầu Go-live ShopID (Core Team)",
+      stepNo: stepNo || 12,
+      stepLabel: `Bước B${stepNo || 12}: Yêu cầu Go-live ShopID (Core Team)`,
       to: "Đội ngũ Vận hành Core Payments (Core Team)",
       cc: "Trưởng Bộ Phận (TBP); Vận hành Ecom",
       subject: `[Payoo Core] Yêu cầu Go-live ${m.shopIdCount} ShopID ${m.solutionName} - ${m.legalName}`,
@@ -108,6 +114,67 @@ Nhờ Team hỗ trợ cấu hình cho Đối Tác.`
 - Nhờ kỹ thuật hỗ trợ golive giúp em nhé
 
 Em cảm ơn ạ`
+    };
+  }
+
+  if (resolvedKey === "TBP_APPROVE") {
+    return {
+      stepNo: stepNo || 3,
+      stepLabel: `Bước B${stepNo || 3}: Nhờ Trưởng Bộ Phận (TBP) duyệt CMS`,
+      to: "Trưởng Bộ Phận (TBP)",
+      cc: "Omni Dept <omni.div@vietunion.com.vn>",
+      subject: `[${m.brand}] Nhờ TBP duyệt hồ sơ Hợp đồng trên CMS (${tkpyOffline})`,
+      tkpyLabel: `TKPY: ${tkpyOffline}`,
+      body: `Dear anh/chị TBP,\n\nEm đã trình bộ Hợp đồng & Phụ lục của Đối tác ${m.legalName} (${m.brand}) lên CMS.\nNhờ anh/chị xem xét và phê duyệt giúp em để kịp tiến độ chuyển FC/LC trong ngày.\n\nEm cảm ơn ạ.`
+    };
+  }
+
+  if (resolvedKey === "FC_APPROVE" || resolvedKey === "LC_APPROVE") {
+    const deptLabel = resolvedKey === "FC_APPROVE" ? "Tài chính (FC)" : "Pháp chế (LC)";
+    return {
+      stepNo: stepNo || 5,
+      stepLabel: `Bước B${stepNo || 5}: Đôn đốc ${deptLabel} duyệt hồ sơ`,
+      to: resolvedKey === "FC_APPROVE" ? "Phòng Tài chính (FC)" : "Phòng Pháp chế (LC)",
+      cc: "Trưởng Bộ Phận (TBP)",
+      subject: `[${m.brand}] Nhờ ${deptLabel} ưu tiên duyệt hồ sơ CMS — ${m.legalName}`,
+      tkpyLabel: `Kênh: ${channelCode}`,
+      body: `Dear team ${deptLabel},\n\nBộ hồ sơ Hợp đồng của Đối tác ${m.legalName} (${m.brand}) đã hoàn tất bước TBP duyệt và up 2 bản PDF lên CMS.\nNhờ team ${deptLabel} hỗ trợ kiểm tra và phê duyệt giúp em đúng SLA T+1 để kịp trình Ban Giám Đốc ký.\n\nEm cảm ơn team nhiều ạ.`
+    };
+  }
+
+  if (resolvedKey === "SEND_PARTNER") {
+    return {
+      stepNo: stepNo || 8,
+      stepLabel: `Bước B${stepNo || 8}: Gửi / Đôn đốc Đối tác ký Hợp đồng`,
+      to: `Đại diện ${m.brand}`,
+      cc: "Omni Dept <omni.div@vietunion.com.vn>",
+      subject: `[${m.brand}-PAYOO] Gửi Bộ Hợp Đồng đã ký đóng mộc & Đề nghị ký hoàn trả`,
+      tkpyLabel: `Đối tác: ${m.legalName}`,
+      body: `Dear anh/chị ${m.brand},\n\nPayoo đã hoàn tất ký và đóng mộc Bộ Hợp Đồng hợp tác dịch vụ thanh toán với ${m.legalName}.\nEm gửi anh/chị bộ hợp đồng để ký tên, đóng mộc và gửi lại giúp em 01 bản gốc + bản scan màu để team tiến hành bước cấp thiết bị / cấu hình Go-live.\n\nEm cảm ơn anh/chị!`
+    };
+  }
+
+  if (resolvedKey === "DEVOPS_MAPPING") {
+    return {
+      stepNo: stepNo || 15,
+      stepLabel: `Bước B${stepNo || 15}: Yêu cầu DevOps mở IP Whitelist & Mapping cấu hình`,
+      to: "DevOps Team",
+      cc: "Trưởng Bộ Phận (TBP); Core Team",
+      subject: `[DevOps] Yêu cầu mở IP Whitelist & Mapping cấu hình trả góp — ${m.brand}`,
+      tkpyLabel: `TKPY: ${tkpyOffline} / ${tkpyOnline}`,
+      body: `Dear team DevOps,\n\nNhờ team hỗ trợ mapping cấu hình trả góp / mở Whitelist IP Callback cho Đối tác mới ${m.legalName} (${m.brand}):\n- Kênh triển khai: ${m.solutionName}\n- TKPY: ${tkpyOffline} / ${tkpyOnline}\n\nNhờ team hỗ trợ giúp em để kịp lịch nghiệm thu UAT với đối tác.\n\nEm cảm ơn ạ.`
+    };
+  }
+
+  if (resolvedKey === "TRAINING") {
+    return {
+      stepNo: stepNo || 17,
+      stepLabel: `Bước B${stepNo || 17}: Request Training thu ngân Pilot / Go-Live`,
+      to: "ASM Dept & Vận hành",
+      cc: `Đại diện ${m.brand}`,
+      subject: `[${m.brand}] Request lịch Training thu ngân & Quét thử thiết bị Go-Live`,
+      tkpyLabel: `TKPY: ${tkpyOffline}`,
+      body: `Dear team ASM & Vận hành,\n\nĐối tác ${m.legalName} (${m.brand}) đã sẵn sàng thiết bị SmartPOS / cổng thanh toán.\nNhờ team sắp xếp lịch Training hướng dẫn thu ngân và test giao dịch thực tế cho các cửa hàng của đối tác.\n\nEm cảm ơn team ạ.`
     };
   }
 
@@ -182,26 +249,27 @@ function ensureOnboardingEmailModal() {
   document.body.appendChild(div);
 }
 
-let activeEmailCtx = { obId: null, stepNo: 9 };
+let activeEmailCtx = { obId: null, stepNo: 9, stepKey: "BM03_POS" };
 
-function openOnboardingEmailModal(obId, stepNo) {
+function openOnboardingEmailModal(obId, stepNo, stepKey) {
   ensureOnboardingEmailModal();
   const ob = onboardingList.find(o => o.id === obId);
   if (!ob) return;
-  activeEmailCtx = { obId, stepNo };
+  const resolvedKey = stepKey || (typeof resolveSopStepKey === "function" ? resolveSopStepKey(ob.channel, stepNo) : null) || (stepNo === 12 ? "CORE_GOLIVE" : (stepNo === 10 ? "CONFIG_REQUEST" : "BM03_POS"));
+  activeEmailCtx = { obId, stepNo, stepKey: resolvedKey };
 
   const meta = getOnboardingEmailMeta(ob);
   document.getElementById("email-var-code").value = meta.partnerCode;
   document.getElementById("email-var-legal").value = meta.legalName;
-  document.getElementById("email-var-extra-label").textContent = stepNo === 12 ? "Danh sách mã ShopID" : "Số lượng máy POS";
-  document.getElementById("email-var-extra").value = stepNo === 12 ? meta.shopIdList : meta.posCount;
+  document.getElementById("email-var-extra-label").textContent = resolvedKey === "CORE_GOLIVE" ? "Danh sách mã ShopID" : "Số lượng máy POS";
+  document.getElementById("email-var-extra").value = resolvedKey === "CORE_GOLIVE" ? meta.shopIdList : meta.posCount;
   const acqInput = document.getElementById("email-var-acq");
   const acqWrap = document.getElementById("email-var-acq-wrap");
   const varGrid = document.getElementById("email-var-grid");
   if (acqInput) acqInput.value = meta.acqBank;
-  if (acqWrap) acqWrap.classList.toggle("hidden", stepNo !== 9);
+  if (acqWrap) acqWrap.classList.toggle("hidden", resolvedKey !== "BM03_POS");
   if (varGrid) {
-    varGrid.className = stepNo === 9
+    varGrid.className = resolvedKey === "BM03_POS"
       ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200"
       : "grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200";
   }
@@ -216,18 +284,18 @@ function refreshOnboardingEmailPreview() {
   ob.email_meta = ob.email_meta || {};
   ob.email_meta.partnerCode = (document.getElementById("email-var-code").value || "").toUpperCase().trim() || generatePartnerCodeUpper(ob.brand_name || ob.merchant_name);
   ob.email_meta.legalName = document.getElementById("email-var-legal").value.trim() || ob.merchant_name;
-  if (activeEmailCtx.stepNo === 12) {
+  if (activeEmailCtx.stepKey === "CORE_GOLIVE") {
     ob.email_meta.shopIdList = document.getElementById("email-var-extra").value.trim() || `${ob.email_meta.partnerCode}_ONLINE_01`;
   } else {
     ob.email_meta.posCount = document.getElementById("email-var-extra").value.trim() || "10";
   }
   const acqEl = document.getElementById("email-var-acq");
-  if (acqEl && activeEmailCtx.stepNo === 9) {
+  if (acqEl && activeEmailCtx.stepKey === "BM03_POS") {
     ob.email_meta.acqBank = acqEl.value.trim() || "Pvcombank / VietinBank";
   }
   saveOnboardingStorage();
 
-  const draft = buildStepEmailDraft(ob, activeEmailCtx.stepNo);
+  const draft = buildStepEmailDraft(ob, activeEmailCtx.stepNo, activeEmailCtx.stepKey);
   if (!draft) return;
 
   document.getElementById("email-modal-title").textContent = draft.stepLabel;

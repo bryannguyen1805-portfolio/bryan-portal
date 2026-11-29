@@ -9,10 +9,8 @@ const AUTH_ROLE_KEY = "bryan_portal_current_user_role";
 const AUTH_REMEMBER_KEY = "bryan_portal_remember_creds_v1";
 const LOCAL_USERS_KEY = "bryan_portal_omni_users_v1";
 
-// Danh sách tài khoản mặc định (Admin chủ động cấp thêm cho 10 nhân sự phòng Omni)
+// Danh sách tài khoản mặc định cục bộ (chỉ giữ tài khoản Demo Sandbox; tài khoản thật xác thực qua Code.gs)
 const DEFAULT_OMNI_USERS = [
-  { email: "tri.nguyen2@vietunion.com.vn", name: "Bryan Nguyen", role: "ADMIN", pin: "180526", active: true },
-  { email: "quantritc1805@gmail.com", name: "Bryan Nguyen", role: "ADMIN", pin: "180526", active: true },
   { email: "demo@bryanportal.io.vn", name: "Omni Demo (Phòng BD)", role: "USER", pin: "123456", active: true }
 ];
 
