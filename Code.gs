@@ -89,7 +89,9 @@ function getOrCreateUserWorkspaceSpreadsheet(masterSs, userEmail, userName) {
       const opened = SpreadsheetApp.openById(existingId);
       cache.put("USER_SHEET_" + target, existingId, 1800);
       return { userSs: opened, sheetId: existingId };
-    } catch (e) {}
+    } catch (e) {
+      throw new Error("Không thể mở Workspace Sheet hiện tại (" + existingId + "), dừng thao tác để tránh tạo sheet trắng ghi đè dữ liệu.");
+    }
   }
 
   // Tạo Google Sheet riêng cho user và migrate dữ liệu cũ (nếu có) từ Master DB
@@ -770,6 +772,11 @@ function upsertOwnerRowsToSheet(ss, sheetName, headers, userEmail, ownerRows) {
   const nowIso = new Date().toISOString();
 
   const otherUsersRows = existing.filter(r => String(r.owner_email || "").trim().toLowerCase() !== target);
+  const existingOwnerCount = existing.length - otherUsersRows.length;
+  const protectedSheets = ["Merchants", "Stakeholders", "Projects"];
+  if (protectedSheets.indexOf(sheetName) !== -1 && existingOwnerCount > 1 && (!ownerRows || ownerRows.length === 0)) {
+    return; // Chống ghi đè rỗng làm mất toàn bộ dữ liệu đối tác / đầu mối / dự án
+  }
   const taggedOwnerRows = (ownerRows || []).map(r => ({
     ...r,
     owner_email: target,

@@ -214,8 +214,10 @@ function captureSyncedSnapshot(slicesMap) {
   });
 }
 
+let hasCompletedInitialCloudSync = false;
+
 async function flushFullCloudSyncNow() {
-  if (!API_ENDPOINT || (typeof isDemoUser === "function" && isDemoUser())) return;
+  if (!API_ENDPOINT || !hasCompletedInitialCloudSync || (typeof isDemoUser === "function" && isDemoUser())) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
   const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
   if (!userEmail || !userPin) return;
@@ -260,7 +262,7 @@ async function flushFullCloudSyncNow() {
 }
 
 function scheduleFullCloudSync() {
-  if (!API_ENDPOINT) return;
+  if (!API_ENDPOINT || !hasCompletedInitialCloudSync) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
   const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
   if (!userEmail || !userPin) return;
@@ -538,6 +540,7 @@ async function syncDataFromGoogleSheets() {
     }
     localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
     captureSyncedSnapshot();
+    hasCompletedInitialCloudSync = true;
 
     updateAllKpis();
     renderDashboardQuickTasks();
