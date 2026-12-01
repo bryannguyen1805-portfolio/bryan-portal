@@ -1001,6 +1001,30 @@ function checkMeetingConflictPreview() {
   }
 }
 
+const STANDARD_MOM_TEMPLATE = [
+  "TÓM TẮT CUỘC HỌP:",
+  "- Mục tiêu & nội dung chính đã trao đổi...",
+  "",
+  "QUYẾT ĐỊNH ĐÃ CHỐT:",
+  "- ...",
+  "",
+  "ĐẦU VIỆC PHÁT SINH:",
+  "- Gửi checklist hồ sơ KYC cho đối tác [PIC: Bryan] [Hạn: 05/12/2026] [Ưu tiên: CAO]",
+  "- Đối tác xác nhận danh sách chi nhánh triển khai [PIC: Đối tác] [Hạn: 07/12/2026] [Đối tác]"
+].join("\n");
+
+function applyMeetingAgendaPreset(force) {
+  const momEl = document.getElementById("meet-mom-notes");
+  if (!momEl) return;
+  const current = (momEl.value || "").trim();
+  if (force || !current) {
+    momEl.value = STANDARD_MOM_TEMPLATE;
+    if (force && typeof showToast === "function") {
+      showToast("Đã chèn mẫu Biên bản họp (MoM) chuẩn!");
+    }
+  }
+}
+
 function openNewMeetingModal(presetDate) {
   const prefs = typeof getUserNotifPrefs === "function" ? getUserNotifPrefs() : { defaultMeetingReminder: "15", channels: { bell: true, popup: true, email: true } };
   const titleHead = document.getElementById("modal-meeting-title-text");
@@ -1018,6 +1042,7 @@ function openNewMeetingModal(presetDate) {
   if (urlEl) urlEl.value = "";
   const momEl = document.getElementById("meet-mom-notes");
   if (momEl) momEl.value = "";
+  document.getElementById("meet-mom-section")?.classList.add("hidden");
   document.getElementById("btn-meet-mom-to-tasks")?.classList.add("hidden");
   const remSel = document.getElementById("meet-reminder-select");
   if (remSel) remSel.value = String(prefs.defaultMeetingReminder || "15");
@@ -1049,6 +1074,7 @@ function openEditMeetingModal(mtId) {
   if (urlEl) urlEl.value = mt.meeting_url || "";
   const momEl = document.getElementById("meet-mom-notes");
   if (momEl) momEl.value = mt.mom_notes || "";
+  document.getElementById("meet-mom-section")?.classList.remove("hidden");
   document.getElementById("btn-meet-mom-to-tasks")?.classList.remove("hidden");
 
   const prefs = typeof getUserNotifPrefs === "function" ? getUserNotifPrefs() : { defaultMeetingReminder: "15", channels: { bell: true, popup: true, email: true } };
@@ -1139,15 +1165,79 @@ function handleSaveMeeting(e) {
   }
 }
 
+function parseMomTaskLine(rawLine, defaultDueIso) {
+  let text = String(rawLine || "").replace(/^(\s*[-*•]|\s*\d+\.)\s*/, "").trim();
+  let pic = "Bryan";
+  let dueDate = defaultDueIso;
+  let priority = "CAO";
+  let ballInCourt = "INTERNAL";
+
+  const picMatch = text.match(/\[(?:PIC|Phụ trách)\s*:\s*([^\]]+)\]/i);
+  if (picMatch) {
+    pic = picMatch[1].trim() || "Bryan";
+    text = text.replace(picMatch[0], "");
+  }
+
+  const dueMatch = text.match(/\[(?:Hạn|Deadline)\s*:\s*([^\]]+)\]/i);
+  if (dueMatch) {
+    const rawDate = dueMatch[1].trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      dueDate = rawDate;
+    } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(rawDate)) {
+      const [d, m, y] = rawDate.split("/");
+      dueDate = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    text = text.replace(dueMatch[0], "");
+  }
+
+  const prioMatch = text.match(/\[(?:Ưu tiên|Priority)\s*:\s*([^\]]+)\]/i);
+  if (prioMatch) {
+    const pVal = prioMatch[1].trim().toUpperCase();
+    if (["CAO", "TRUNG BÌNH", "THẤP"].includes(pVal)) priority = pVal;
+    text = text.replace(prioMatch[0], "");
+  }
+
+  if (/\[(?:Đối tác|Khách hàng)\]/i.test(text)) {
+    ballInCourt = "PARTNER";
+    text = text.replace(/\[(?:Đối tác|Khách hàng)\]/gi, "");
+  }
+
+  return {
+    title: text.replace(/\s{2,}/g, " ").trim(),
+    pic,
+    due_date: dueDate,
+    priority,
+    ball_in_court: ballInCourt
+  };
+}
+
 function convertMeetingMomToTasks(mtId, rawNotesOverride) {
   const mt = (state.meetings || []).find(m => m.id === mtId);
   const raw = rawNotesOverride !== undefined ? rawNotesOverride : (mt?.mom_notes || "");
-  const lines = String(raw || "")
-    .split(/\r?\n/)
-    .map(l => l.replace(/^(\s*[-*•]|\s*\d+\.)\s*/, "").trim())
-    .filter(l => l.length >= 3);
+  const allRawLines = String(raw || "").split(/\r?\n/);
 
-  if (lines.length === 0) {
+  const actionHeaderIdx = allRawLines.findIndex(l =>
+    /^(?:#+\s*)?(?:ĐẦU VIỆC PHÁT SINH|ĐẦU VIỆC CẦN LÀM|ACTION ITEMS)\s*:?\s*$/i.test(l.trim())
+  );
+
+  let targetLines = allRawLines;
+  if (actionHeaderIdx >= 0) {
+    targetLines = [];
+    for (let i = actionHeaderIdx + 1; i < allRawLines.length; i++) {
+      const trimmed = allRawLines[i].trim();
+      if (/^(?:#+\s*)?[A-ZÀ-Ỹ0-9\s/()&-]{4,}:$/.test(trimmed) && !/^[-*•\d]/.test(trimmed)) break;
+      targetLines.push(allRawLines[i]);
+    }
+  }
+
+  const defaultDueIso = typeof getTodayIsoDate === "function" ? getTodayIsoDate() : new Date().toISOString().slice(0, 10);
+  const parsedTasks = targetLines
+    .filter(l => l.trim().length >= 3)
+    .filter(l => actionHeaderIdx < 0 || /^\s*([-*•]|\d+\.)\s+/.test(l))
+    .map(l => parseMomTaskLine(l, defaultDueIso))
+    .filter(item => item.title.length >= 3 && item.title !== "...");
+
+  if (parsedTasks.length === 0) {
     showToast("Chưa có dòng đầu việc nào trong Biên bản họp để chuyển thành Task.", true);
     return 0;
   }
@@ -1159,31 +1249,30 @@ function convertMeetingMomToTasks(mtId, rawNotesOverride) {
   const matchedProj = matchedMerchant
     ? (state.projects || []).find(p => p.merchant_id === matchedMerchant.id && !p.is_archived) || (state.projects || []).find(p => p.merchant_id === matchedMerchant.id)
     : null;
-  const dueIso = typeof getTodayIsoDate === "function" ? getTodayIsoDate() : new Date().toISOString().slice(0, 10);
 
-  lines.forEach((line, idx) => {
+  parsedTasks.forEach((item, idx) => {
     state.tasks.unshift({
       id: "t-mom-" + Date.now().toString().slice(-4) + "-" + idx,
       type: matchedProj ? "COMMERCIAL" : "PERSONAL",
       project_id: matchedProj ? matchedProj.id : "",
       meeting_id: mt ? mt.id : "",
-      title: line,
-      pic: "Bryan",
-      ball_in_court: "INTERNAL",
+      title: item.title,
+      pic: item.pic,
+      ball_in_court: item.ball_in_court,
       stage: "STAGE_TODO",
-      priority: "CAO",
-      due_date: dueIso,
+      priority: item.priority,
+      due_date: item.due_date,
       is_overdue: false
     });
   });
 
   if (typeof syncAllAfterTaskChange === "function") {
-    syncAllAfterTaskChange(`Đã tạo ${lines.length} đầu việc từ Biên bản họp "${mt?.title || ""}"`);
+    syncAllAfterTaskChange(`Đã tạo ${parsedTasks.length} đầu việc từ Biên bản họp "${mt?.title || ""}"`);
   } else {
     saveStateStorage();
   }
-  showToast(`✓ Đã chuyển ${lines.length} dòng biên bản thành Đầu việc!`);
-  return lines.length;
+  showToast(`✓ Đã chuyển ${parsedTasks.length} dòng biên bản thành Đầu việc!`);
+  return parsedTasks.length;
 }
 
 function convertMeetingMomFromModal() {

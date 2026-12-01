@@ -49,7 +49,7 @@ function goToTodayCalendar() {
 
 function setCalendarFilter(f) {
   calendarFilter = f;
-  ['ALL', 'MEETING', 'PROJECT', 'TASK'].forEach(key => {
+  ['ALL', 'MEETING', 'PROJECT', 'TASK', 'RENEWAL'].forEach(key => {
     const btn = document.getElementById(`cal-filter-${key}`);
     if (btn) {
       if (key === f) {
@@ -145,6 +145,35 @@ function getAllCalendarEvents() {
     });
   }
 
+  // 4. Hạn gia hạn Hợp đồng Đối tác
+  if (calendarFilter === "ALL" || calendarFilter === "RENEWAL") {
+    const todayIso = (typeof getVietnamToday === "function" ? getVietnamToday().iso : new Date().toISOString().slice(0, 10));
+    const tParts = todayIso.split("-");
+    const todayMid = new Date(Number(tParts[0]), Number(tParts[1]) - 1, Number(tParts[2]));
+    state.merchants.filter(m => m.contract_expiry_date).forEach(m => {
+      const eParts = m.contract_expiry_date.split("-");
+      let daysLeft = null;
+      if (eParts.length === 3) {
+        const expMid = new Date(Number(eParts[0]), Number(eParts[1]) - 1, Number(eParts[2]));
+        daysLeft = Math.round((expMid - todayMid) / 86400000);
+      }
+      const brandLabel = m.brand_name || m.name;
+      events.push({
+        id: `ren-${m.id}`,
+        kind: "RENEWAL",
+        date: m.contract_expiry_date,
+        title: `Hết hạn HĐ: ${brandLabel}`,
+        sub: daysLeft !== null
+          ? (daysLeft < 0 ? `Đã quá hạn ${Math.abs(daysLeft)} ngày` : (daysLeft === 0 ? "Đến hạn hôm nay" : `Còn ${daysLeft} ngày`))
+          : "Mốc gia hạn hợp đồng",
+        daysLeft,
+        isUrgent: daysLeft !== null && daysLeft <= 30,
+        merchantId: m.id,
+        raw: m
+      });
+    });
+  }
+
   return events;
 }
 
@@ -234,6 +263,10 @@ function renderCalendarGrid() {
         if (ev.isDone) cls = "bg-slate-100 text-slate-400 line-through";
         else if (ev.isOverdue) cls = "bg-rose-100 text-rose-700 font-bold";
         else cls = "bg-slate-100 text-slate-700";
+      } else if (ev.kind === "RENEWAL") {
+        cls = (ev.daysLeft !== null && ev.daysLeft <= 7)
+          ? "bg-rose-100 text-rose-800 border border-rose-200/70 font-bold"
+          : "bg-amber-100 text-amber-900 border border-amber-200/70 font-bold";
       }
       return `<div class="px-1.5 py-0.5 rounded text-[10px] font-semibold truncate ${cls}" title="${ev.title} (${ev.sub || ''})">${label}</div>`;
     }).join('');
@@ -242,6 +275,7 @@ function renderCalendarGrid() {
       let dotCls = "bg-teal-500";
       if (ev.kind === "PROJECT") dotCls = ev.isBlocked ? "bg-rose-500" : "bg-teal-600";
       else if (ev.kind === "TASK") dotCls = ev.isDone ? "bg-slate-300" : (ev.isOverdue ? "bg-rose-500" : "bg-amber-500");
+      else if (ev.kind === "RENEWAL") dotCls = (ev.daysLeft !== null && ev.daysLeft <= 7) ? "bg-rose-500" : "bg-amber-500";
       return `<span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span>`;
     }).join('');
 
@@ -350,6 +384,24 @@ function renderCalendarDayDetails() {
           </div>
           <div class="text-xs font-bold text-slate-900">${partnerName}</div>
           <div class="text-[11px] text-slate-500">${ev.title}${stageDetail ? ' • ' + stageDetail : ''}</div>
+        </div>
+      `;
+    }
+    if (ev.kind === "RENEWAL") {
+      const m = ev.raw || {};
+      const badgeCls = (ev.daysLeft !== null && ev.daysLeft <= 7)
+        ? "bg-rose-100 text-rose-800"
+        : "bg-amber-100 text-amber-900";
+      return `
+        <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${badgeCls}">HẠN HỢP ĐỒNG • ${ev.sub}</span>
+            <button type="button" onclick="selectMerchant('${ev.merchantId}'); navigateTo('PROJECTS');" class="text-[10px] font-bold text-teal-700 hover:underline">Mở đối tác →</button>
+          </div>
+          <div class="text-xs font-bold text-slate-900">${m.name || ev.title}</div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <button type="button" onclick="openMerchantReportModal('${ev.merchantId}', 'RENEWAL')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-bold">Soạn tin Nhắc Gia Hạn</button>
+          </div>
         </div>
       `;
     }
@@ -521,6 +573,10 @@ function copyCalendarSubscribeLink() {
 }
 
 async function syncWithGoogleCalendarNow() {
+  if (typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW) {
+    showToast("Đang ở Bản Xem Trước (Local): Đồng bộ ghi Google Calendar được tạm khóa để bảo vệ dữ liệu thật.");
+    return;
+  }
   const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
   if (!apiUrl) {
     showToast("Chưa cấu hình URL Google Apps Script.", true);

@@ -114,12 +114,13 @@ function generateSopTasks(channelKey, doneUntilStep = 0) {
   }));
 }
 
-// Load cô lập theo email người dùng hiện tại
+// Load cô lập theo email người dùng hiện tại (Local Preview dùng kho riêng biệt)
 const _obEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
-const _obUserRaw = localStorage.getItem(`bryan_onboarding_list_${_obEmail}`);
+const _isLocalPreviewOb = typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW;
+const _obUserRaw = localStorage.getItem(_isLocalPreviewOb ? `bryan_onboarding_preview_list_${_obEmail}` : `bryan_onboarding_list_${_obEmail}`);
 const _isBryanOb = _obEmail === "tri.nguyen2@vietunion.com.vn" || _obEmail === "quantritc1805@gmail.com";
 const _isDemoOb = typeof isDemoUser === "function" && isDemoUser(_obEmail);
-let onboardingList = JSON.parse(_obUserRaw || (_isBryanOb ? localStorage.getItem("bryan_onboarding_list") : null) || "null") || (_isDemoOb && typeof buildDemoOnboardingList === "function" ? buildDemoOnboardingList() : (_isBryanOb ? [
+let onboardingList = JSON.parse(_obUserRaw || (!_isLocalPreviewOb && _isBryanOb ? localStorage.getItem("bryan_onboarding_list") : null) || "null") || (_isDemoOb && typeof buildDemoOnboardingList === "function" ? buildDemoOnboardingList() : (_isBryanOb ? [
   {
     id: "ob-gs25",
     merchant_name: "GS25 Vietnam",
@@ -164,7 +165,9 @@ function toggleShowGraduatedOnboarding() {
 
 function getOnboardingStorageKey() {
   const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
-  return `bryan_onboarding_list_${email}`;
+  return (typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW)
+    ? `bryan_onboarding_preview_list_${email}`
+    : `bryan_onboarding_list_${email}`;
 }
 
 function saveOnboardingStorage(skipCloudSync = false) {

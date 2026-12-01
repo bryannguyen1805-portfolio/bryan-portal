@@ -4,6 +4,21 @@
 const DEFAULT_API_ENDPOINT = "https://script.google.com/macros/s/AKfycbzMPVdAPbLAXb39_JtY-ko_puNSIE3CTeb4fQVaiqQaa8-ZkXV6sjJFrysfkxQr_SchWQ/exec";
 let API_ENDPOINT = localStorage.getItem("bryan_portal_api") || DEFAULT_API_ENDPOINT;
 
+function isLocalPreviewEnv() {
+  if (typeof window === "undefined" || !window.location) return false;
+  const host = (window.location.hostname || "").toLowerCase();
+  const proto = (window.location.protocol || "").toLowerCase();
+  return (
+    proto === "file:" ||
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host.endsWith(".local")
+  );
+}
+const IS_LOCAL_PREVIEW = isLocalPreviewEnv();
+
 let state = {
   merchants: [
     { 
@@ -135,9 +150,13 @@ let state = {
   ]
 };
 
+const DEFAULT_SAMPLE_STATE_JSON = JSON.stringify(state);
+
 function getUserStateStorageKey() {
   const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
-  return `bryan_portal_state_v2_${email}`;
+  return IS_LOCAL_PREVIEW
+    ? `bryan_portal_preview_state_v2_${email}`
+    : `bryan_portal_state_v2_${email}`;
 }
 
 function isBryanLegacyUser() {
@@ -145,9 +164,9 @@ function isBryanLegacyUser() {
   return email === "tri.nguyen2@vietunion.com.vn" || email === "quantritc1805@gmail.com";
 }
 
-// Nạp state cô lập theo email người dùng
+// Nạp state cô lập theo email người dùng (Local Preview dùng kho riêng biệt hoàn toàn)
 const userStateKey = getUserStateStorageKey();
-const savedStateRaw = localStorage.getItem(userStateKey) || (isBryanLegacyUser() ? localStorage.getItem("bryan_portal_state_v2") : null);
+const savedStateRaw = localStorage.getItem(userStateKey) || (!IS_LOCAL_PREVIEW && isBryanLegacyUser() ? localStorage.getItem("bryan_portal_state_v2") : null);
 if (!savedStateRaw && typeof isDemoUser === "function" && isDemoUser() && typeof buildDemoStateSnapshot === "function") {
   state = buildDemoStateSnapshot();
 } else if (!savedStateRaw && !isBryanLegacyUser()) {
@@ -186,7 +205,7 @@ if (!savedStateRaw && typeof isDemoUser === "function" && isDemoUser() && typeof
           }
           return f;
         });
-        if (migrated) localStorage.setItem("bryan_portal_state_v2", JSON.stringify(state));
+        if (migrated) localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
       }
     }
   } catch (e) { console.warn("Lỗi đọc state localStorage:", e); }
@@ -217,6 +236,7 @@ function captureSyncedSnapshot(slicesMap) {
 let hasCompletedInitialCloudSync = false;
 
 async function flushFullCloudSyncNow() {
+  if (IS_LOCAL_PREVIEW) return;
   if (!API_ENDPOINT || !hasCompletedInitialCloudSync || (typeof isDemoUser === "function" && isDemoUser())) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
   const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
@@ -262,6 +282,7 @@ async function flushFullCloudSyncNow() {
 }
 
 function scheduleFullCloudSync() {
+  if (IS_LOCAL_PREVIEW) return;
   if (!API_ENDPOINT || !hasCompletedInitialCloudSync) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
   const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
@@ -487,12 +508,22 @@ function saveApiConfig() {
 }
 
 function updateSyncStatusUI() {
+  const previewBanner = document.getElementById("local-preview-banner");
+  if (previewBanner) {
+    previewBanner.classList.toggle("hidden", !IS_LOCAL_PREVIEW);
+  }
+
   const btn = document.getElementById("topbar-cloud-btn");
   const dot = document.getElementById("topbar-cloud-dot");
   const text = document.getElementById("topbar-cloud-text");
   if (!btn || !text) return;
 
-  if (API_ENDPOINT) {
+  if (IS_LOCAL_PREVIEW) {
+    btn.className = "flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold transition";
+    if (dot) dot.className = "w-1.5 h-1.5 rounded-full bg-amber-500";
+    text.textContent = "Xem trước (Local)";
+    btn.title = "Bản Xem Trước Local — Chỉ đọc từ Sheet, mọi chỉnh sửa chỉ lưu trên máy";
+  } else if (API_ENDPOINT) {
     btn.className = "flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200/80 text-xs font-medium transition";
     if (dot) dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-500";
     text.textContent = "Đã đồng bộ";
@@ -503,8 +534,24 @@ function updateSyncStatusUI() {
   }
 }
 
-async function syncDataFromGoogleSheets() {
+function renderAllSyncedViews() {
+  updateAllKpis();
+  if (typeof renderDashboardQuickTasks === "function") renderDashboardQuickTasks();
+  if (typeof renderDashboardMeetings === "function") renderDashboardMeetings();
+  if (typeof renderCalendarView === "function") renderCalendarView();
+  if (typeof renderOnboardingView === "function") renderOnboardingView();
+  if (typeof renderMerchantPillsBar === "function") renderMerchantPillsBar();
+  if (typeof renderMerchantSubTabs === "function") renderMerchantSubTabs();
+  if (typeof renderMerchantWorkspaceBody === "function") renderMerchantWorkspaceBody();
+  if (typeof renderTasksMainView === "function") renderTasksMainView();
+}
+
+async function syncDataFromGoogleSheets(forcePreviewPull = false) {
   if (typeof isDemoUser === "function" && isDemoUser()) return;
+  if (IS_LOCAL_PREVIEW && !forcePreviewPull && localStorage.getItem(getUserStateStorageKey())) {
+    // Giữ nguyên dữ liệu thử nghiệm đang test trên máy khi reload trang
+    return;
+  }
   if (!API_ENDPOINT) {
     showToast("Chưa cấu hình URL Google Apps Script. Vui lòng bấm Cài Đặt!");
     openApiConfigModal();
@@ -539,19 +586,17 @@ async function syncDataFromGoogleSheets() {
       syncCustomMccFromCloud(data.mcc_master);
     }
     localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
-    captureSyncedSnapshot();
-    hasCompletedInitialCloudSync = true;
+    if (!IS_LOCAL_PREVIEW) {
+      captureSyncedSnapshot();
+      hasCompletedInitialCloudSync = true;
+    }
 
-    updateAllKpis();
-    renderDashboardQuickTasks();
-    if (typeof renderDashboardMeetings === "function") renderDashboardMeetings();
-    if (typeof renderCalendarView === "function") renderCalendarView();
-    if (typeof renderOnboardingView === "function") renderOnboardingView();
-    renderMerchantPillsBar();
-    renderMerchantSubTabs();
-    renderMerchantWorkspaceBody();
-    renderTasksMainView();
-    showToast("✓ Đã đồng bộ dữ liệu mới nhất từ Google Sheets!");
+    renderAllSyncedViews();
+    showToast(
+      IS_LOCAL_PREVIEW
+        ? "✓ Đã tải bản sao mới nhất từ Google Sheets (Chế độ Chỉ Đọc Local)."
+        : "✓ Đã đồng bộ dữ liệu mới nhất từ Google Sheets!"
+    );
   } catch (err) {
     console.warn("Lỗi fetch API:", err);
     showToast("Không thể kết nối Google Sheets, duy trì Offline Data.");
@@ -560,7 +605,36 @@ async function syncDataFromGoogleSheets() {
   }
 }
 
+async function resetLocalPreviewData() {
+  if (!IS_LOCAL_PREVIEW) return;
+  localStorage.removeItem(getUserStateStorageKey());
+  if (typeof getOnboardingStorageKey === "function") {
+    localStorage.removeItem(getOnboardingStorageKey());
+  }
+
+  const isDemo = typeof isDemoUser === "function" && isDemoUser();
+  if (isDemo && typeof buildDemoStateSnapshot === "function") {
+    state = buildDemoStateSnapshot();
+    if (typeof buildDemoOnboardingList === "function" && typeof onboardingList !== "undefined") {
+      onboardingList = buildDemoOnboardingList();
+    }
+    renderAllSyncedViews();
+    showToast("✓ Đã reset dữ liệu thử nghiệm về trạng thái ban đầu!");
+    return;
+  }
+
+  if (API_ENDPOINT) {
+    await syncDataFromGoogleSheets(true);
+    return;
+  }
+
+  state = JSON.parse(DEFAULT_SAMPLE_STATE_JSON);
+  renderAllSyncedViews();
+  showToast("✓ Đã reset dữ liệu thử nghiệm về dữ liệu mẫu ban đầu!");
+}
+
 async function postDataToGoogleSheets(payload) {
+  if (IS_LOCAL_PREVIEW) return;
   if (!API_ENDPOINT) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
   const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
