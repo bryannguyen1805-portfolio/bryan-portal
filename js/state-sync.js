@@ -540,6 +540,7 @@ function renderAllSyncedViews() {
   if (typeof renderDashboardMeetings === "function") renderDashboardMeetings();
   if (typeof renderCalendarView === "function") renderCalendarView();
   if (typeof renderOnboardingView === "function") renderOnboardingView();
+  if (typeof renderPipelineView === "function") renderPipelineView();
   if (typeof renderMerchantPillsBar === "function") renderMerchantPillsBar();
   if (typeof renderMerchantSubTabs === "function") renderMerchantSubTabs();
   if (typeof renderMerchantWorkspaceBody === "function") renderMerchantWorkspaceBody();

@@ -340,6 +340,8 @@ function navigateTo(screenId) {
     renderMerchantWorkspaceBody();
   } else if (screenId === 'ONBOARDING') {
     renderOnboardingView();
+  } else if (screenId === 'PIPELINE') {
+    if (typeof renderPipelineView === "function") renderPipelineView();
   } else if (screenId === 'CALENDAR') {
     renderCalendarView();
   } else if (screenId === 'TASKS') {
