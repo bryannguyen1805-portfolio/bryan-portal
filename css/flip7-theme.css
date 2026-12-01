@@ -333,7 +333,7 @@ button.rounded-lg {
 html[data-needs-login="1"] #auth-login-overlay {
   display: flex !important;
 }
-html[data-needs-login="1"] body > *:not(#auth-login-overlay) {
+html[data-needs-login="1"] body > *:not(#auth-login-overlay):not(#modal-bportal-terms) {
   display: none !important;
 }
 html:not([data-hydrated="1"]) main {
