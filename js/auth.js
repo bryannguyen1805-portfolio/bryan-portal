@@ -87,10 +87,14 @@ function openAuthLoginModal() {
   const inp = document.getElementById("auth-email-input");
   const pinInp = document.getElementById("auth-pin-input");
   const remCheck = document.getElementById("auth-remember-check");
+  const termsCheck = document.getElementById("auth-terms-check");
   let savedCreds = null;
   try {
     savedCreds = JSON.parse(localStorage.getItem(AUTH_REMEMBER_KEY) || "null");
   } catch (e) {}
+  if (termsCheck) {
+    termsCheck.checked = Boolean(localStorage.getItem("bryan_portal_terms_consent_v1"));
+  }
 
   if (inp) inp.value = (savedCreds && savedCreds.email) || localStorage.getItem(AUTH_EMAIL_KEY) || "";
   if (pinInp) pinInp.value = (savedCreds && savedCreds.pin) || "";
@@ -286,20 +290,58 @@ function openBportalTermsModal() {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "modal-bportal-terms";
+    modal.style.zIndex = "10010";
     modal.className = "fixed inset-0 z-[10005] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4";
     modal.innerHTML = `
-      <div class="bg-white w-full max-w-lg rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
-        <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
-          <h3 class="text-sm font-black">Điều Khoản &amp; Chính Sách Sử Dụng BPortal</h3>
-          <button onclick="document.getElementById('modal-bportal-terms').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
+      <div class="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col" style="max-height: 85vh;">
+        <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-black">Điều Khoản &amp; Chính Sách Sử Dụng BPortal</h3>
+            <p class="text-[11px] text-slate-300">Áp dụng theo Nghị định 13/2023/NĐ-CP, Luật An toàn thông tin mạng &amp; Luật Giao dịch điện tử</p>
+          </div>
+          <button type="button" aria-label="Đóng điều khoản sử dụng" onclick="document.getElementById('modal-bportal-terms').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm p-1">✕</button>
         </div>
-        <div class="p-5 space-y-3 text-xs text-slate-600 leading-relaxed max-h-[65vh] overflow-y-auto">
-          <p><strong class="text-slate-900">1. Phạm vi sử dụng:</strong> BPortal là không gian điều phối công việc và dữ liệu chuỗi đối tác B2B dành cho tài khoản được Admin cấp quyền.</p>
-          <p><strong class="text-slate-900">2. Bảo mật tài khoản:</strong> Người dùng tự chịu trách nhiệm bảo mật Mã PIN / Mật khẩu cá nhân và không chia sẻ tài khoản ra bên ngoài.</p>
-          <p><strong class="text-slate-900">3. Dữ liệu &amp; Quyền riêng tư:</strong> Dữ liệu từng tài khoản được cô lập riêng theo email. Tài khoản khi bị xóa sẽ được lưu trữ tạm 7 ngày trước khi xóa vĩnh viễn.</p>
-          <p class="text-[11px] text-slate-400 italic">(Nội dung chính sách chi tiết sẽ tiếp tục được cập nhật thêm).</p>
+        <div id="bportal-terms-scroll-body" class="p-5 space-y-3 text-xs text-slate-600 leading-relaxed overflow-y-auto flex-1" style="overscroll-behavior: contain; -webkit-overflow-scrolling: touch;">
+          <div>
+            <p class="font-bold text-slate-900">1. Phạm vi áp dụng &amp; Chấp thuận điều khoản</p>
+            <p class="mt-0.5">BPortal (Bryan Portal) là nền tảng điều phối công việc nội bộ, quản lý quy trình bán hàng B2B, quy trình triển khai đối tác, nhiệm vụ, lịch họp và dữ liệu chuỗi đối tác B2B. Bằng việc đăng nhập và sử dụng hệ thống (bao gồm tài khoản được Quản trị viên cấp quyền và tài khoản Demo dùng thử công khai <span class="font-semibold">demo@bryanportfolio.io.vn</span> / <span class="font-semibold">demo@bryanportal.io.vn</span>), Người dùng xác nhận đã đọc, hiểu và đồng ý tuân thủ toàn bộ Điều khoản &amp; Chính sách này.</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">2. Tài khoản, Xác thực &amp; Trách nhiệm bảo mật</p>
+            <ul class="list-disc pl-4 mt-0.5 space-y-1">
+              <li>Hệ thống xác thực truy cập bằng <strong>Email kết hợp Mã PIN hoặc Mật khẩu</strong>. Người dùng tự chịu trách nhiệm bảo mật thông tin đăng nhập, không chia sẻ tài khoản ra bên ngoài và thông báo ngay cho Quản trị viên khi phát hiện dấu hiệu truy cập trái phép.</li>
+              <li><strong>Đối với tài khoản Demo công khai:</strong> Chỉ phục vụ mục đích trải nghiệm tính năng. Người dùng không nhập dữ liệu doanh nghiệp thật, thông tin cá nhân nhạy cảm hoặc tài liệu mật vào môi trường Demo.</li>
+            </ul>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">3. Dữ liệu được thu thập &amp; xử lý</p>
+            <p class="mt-0.5">Trong quá trình vận hành, BPortal chỉ thu thập và xử lý các nhóm dữ liệu phục vụ trực tiếp cho công việc B2B, bao gồm: (a) Thông tin tài khoản (Email đăng nhập, phân quyền truy cập); (b) Thông tin doanh nghiệp đối tác B2B (Tên pháp nhân, Mã số thuế, thông tin hợp đồng, tiến độ triển khai); (c) Thông tin đầu mối liên hệ (Họ tên, chức vụ, số điện thoại, email công việc); và (d) Dữ liệu vận hành (Biên bản họp, danh sách đầu việc, lịch hẹn, ghi chú phối hợp).</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">4. Mục đích xử lý &amp; Nguyên tắc cô lập dữ liệu</p>
+            <p class="mt-0.5">Dữ liệu chỉ được xử lý nhằm điều phối công việc, theo dõi cơ hội hợp tác, triển khai và chăm sóc đối tác B2B. Dữ liệu của từng tài khoản được cô lập riêng theo địa chỉ email trên hệ thống lưu trữ nội bộ và bộ nhớ trình duyệt trên thiết bị người dùng. Hệ thống không bán, trao đổi hoặc chia sẻ trái phép dữ liệu cho bên thứ ba.</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">5. Quyền và Nghĩa vụ theo Nghị định 13/2023/NĐ-CP</p>
+            <ul class="list-disc pl-4 mt-0.5 space-y-1">
+              <li><strong>Quyền của Chủ thể dữ liệu:</strong> Người dùng và đầu mối liên hệ có quyền được biết, đồng ý, truy cập, chỉnh sửa hoặc yêu cầu xóa dữ liệu cá nhân của mình theo quy định của Nghị định 13/2023/NĐ-CP.</li>
+              <li><strong>Nghĩa vụ của Người dùng:</strong> Đảm bảo tính chính xác của dữ liệu nhập lên; chỉ cập nhật thông tin cá nhân của đầu mối đối tác phục vụ giao dịch công việc hợp pháp; không sử dụng BPortal cho các hành vi vi phạm pháp luật về an toàn thông tin mạng.</li>
+            </ul>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">6. Lưu trữ, Xóa tài khoản &amp; Thanh lọc dữ liệu</p>
+            <p class="mt-0.5">Dữ liệu được lưu trữ trong suốt thời gian tài khoản còn hoạt động. Khi tài khoản bị xóa, toàn bộ dữ liệu liên quan sẽ được <strong>lưu trữ tạm thời trong 07 (bảy) ngày</strong> để phục vụ đối soát hoặc khôi phục khi cần thiết, sau đó sẽ bị <strong>xóa vĩnh viễn</strong> khỏi hệ thống. Với dữ liệu lưu tạm trên thiết bị cá nhân, Người dùng có thể chủ động xóa bằng cách đăng xuất hoặc xóa dữ liệu trình duyệt.</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">7. Quyền sở hữu trí tuệ &amp; Bảo mật thông tin nội bộ</p>
+            <p class="mt-0.5">Toàn bộ giao diện, mã nguồn, quy trình triển khai, biểu mẫu và tài liệu nghiệp vụ trên BPortal thuộc quyền sở hữu của Bryan Group. Nghiêm cấm sao chép, trích xuất hàng loạt hoặc phát tán trái phép dữ liệu đối tác B2B ra ngoài phạm vi công việc được giao.</p>
+          </div>
+          <div>
+            <p class="font-bold text-slate-900">8. Giới hạn trách nhiệm &amp; Cập nhật chính sách</p>
+            <p class="mt-0.5">Người dùng tự chịu trách nhiệm về tính hợp pháp của nội dung do mình tạo lập và việc bảo vệ an toàn thiết bị cá nhân khi sử dụng. Khi có sự cố an toàn thông tin, Phòng Pháp chế và Bộ phận Kỹ thuật sẽ phối hợp xử lý, khắc phục và thông báo theo quy định pháp luật. Bryan Group có quyền cập nhật Điều khoản &amp; Chính sách này cho phù hợp với pháp luật và vận hành thực tế; phiên bản mới nhất được hiển thị công khai tại màn hình Đăng nhập của BPortal.</p>
+          </div>
         </div>
-        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
           <button type="button" onclick="document.getElementById('modal-bportal-terms').classList.add('hidden')" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold">Đã hiểu</button>
         </div>
       </div>
@@ -313,17 +355,37 @@ async function handleAuthLoginSubmit(e) {
   e.preventDefault();
   const inp = document.getElementById("auth-email-input");
   const pinInp = document.getElementById("auth-pin-input");
+  const termsCheck = document.getElementById("auth-terms-check");
   const errEl = document.getElementById("auth-error-msg");
   const email = (inp?.value || "").trim().toLowerCase();
   const pin = (pinInp?.value || "").trim();
 
   if (errEl) errEl.classList.add("hidden");
 
+  if (termsCheck && !termsCheck.checked) {
+    if (errEl) {
+      errEl.textContent = "Vui lòng tick xác nhận đồng ý Điều khoản & Chính sách của BPortal trước khi đăng nhập.";
+      errEl.classList.remove("hidden");
+    }
+    termsCheck.focus();
+    return;
+  }
+
   let authenticatedUser = null;
 
   // Tài khoản Demo Sandbox: cho phép đăng nhập trực tiếp không phụ thuộc Google Sheets
   if (email === "demo@bryanportal.io.vn" && pin === "123456") {
     authenticatedUser = { email: "demo@bryanportal.io.vn", name: "Omni Demo (Phòng BD)", role: "USER" };
+  }
+
+  if (authenticatedUser) {
+    try {
+      localStorage.setItem("bryan_portal_terms_consent_v1", JSON.stringify({
+        acceptedAt: new Date().toISOString(),
+        version: "1.0",
+        email: authenticatedUser.email || email
+      }));
+    } catch (err) {}
   }
 
   // Nếu đã kết nối Google Sheets API -> Xác thực trực tiếp với tab Users trên Server
@@ -335,6 +397,13 @@ async function handleAuthLoginSubmit(e) {
       const data = await res.json();
       if (data && data.success && data.user) {
         authenticatedUser = data.user;
+        try {
+          localStorage.setItem("bryan_portal_terms_consent_v1", JSON.stringify({
+            acceptedAt: new Date().toISOString(),
+            version: "1.0",
+            email: authenticatedUser.email || email
+          }));
+        } catch (err) {}
       } else {
         if (errEl) {
           errEl.textContent = data?.error || "Sai Email hoặc Mã PIN, hoặc tài khoản chưa được cấp quyền.";
