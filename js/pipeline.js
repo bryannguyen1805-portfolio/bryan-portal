@@ -949,10 +949,14 @@ function ensureZaloOutreachModal() {
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
         <div>
           <label for="zalo-brand-input" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu</label>
           <input type="text" id="zalo-brand-input" oninput="refreshZaloOutreachDrafts()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
+        </div>
+        <div>
+          <label for="zalo-phone-input" class="block font-bold text-slate-700 mb-1">Số Zalo / SĐT</label>
+          <input type="text" id="zalo-phone-input" placeholder="0909..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
         </div>
         <div>
           <label for="zalo-industry-select" class="block font-bold text-slate-700 mb-1">Nhóm Ngành (Tự nhận diện)</label>
@@ -963,9 +967,12 @@ function ensureZaloOutreachModal() {
       </div>
 
       <div class="space-y-1.5 text-xs">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
           <label for="zalo-msg-1" class="font-bold text-slate-700">Tin nhắn 1 — Chào mở đầu & Đề xuất hợp tác</label>
-          <button type="button" onclick="copyZaloOutreachMsg(1)" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold">Copy Tin 1</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="copyZaloOutreachMsg(1)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Copy Tin 1</button>
+            <button type="button" onclick="copyAndOpenZaloChat(1)" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold">Copy &amp; Mở Zalo</button>
+          </div>
         </div>
         <textarea id="zalo-msg-1" rows="3" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 leading-relaxed outline-none focus:border-teal-500"></textarea>
       </div>
@@ -1004,11 +1011,22 @@ function refreshZaloOutreachDrafts() {
   if (hint) hint.textContent = `Ảnh đính kèm gợi ý cho Tin 2: ${pb.imageHint}`;
 }
 
-function openZaloOutreachModal(brand, industryText, modelText) {
+function extractPhoneForZalo(raw) {
+  const txt = String(raw || "");
+  const matches = txt.match(/(?:\+?84|0)[\d\s.\-]{8,13}/g);
+  if (!matches || matches.length === 0) return "";
+  let digits = matches[0].replace(/[^\d]/g, "");
+  if (digits.startsWith("84") && digits.length >= 11) digits = "0" + digits.slice(2);
+  return digits;
+}
+
+function openZaloOutreachModal(brand, industryText, modelText, phoneText) {
   ensureZaloOutreachModal();
   const brandEl = document.getElementById("zalo-brand-input");
+  const phoneEl = document.getElementById("zalo-phone-input");
   const selEl = document.getElementById("zalo-industry-select");
   if (brandEl) brandEl.value = brand || "";
+  if (phoneEl) phoneEl.value = extractPhoneForZalo(phoneText);
   if (selEl) selEl.value = detectPayooIndustryKey(industryText, modelText, brand);
   refreshZaloOutreachDrafts();
   document.getElementById("modal-zalo-outreach").classList.remove("hidden");
@@ -1018,14 +1036,25 @@ function openZaloOutreachModal(brand, industryText, modelText) {
 function openZaloOutreachForImport(idx) {
   const item = _parsedImportLeads[idx];
   if (!item) return;
-  openZaloOutreachModal(item.brand, item.industry, item.model);
+  openZaloOutreachModal(item.brand, item.industry, item.model, item.phone);
 }
 
 function openZaloOutreachForDeal(dealId) {
   const deals = ensurePipelineDealsState();
   const deal = deals.find(d => d.id === dealId);
   if (!deal) return;
-  openZaloOutreachModal(deal.brand, deal.industry || "", deal.model);
+  openZaloOutreachModal(deal.brand, deal.industry || "", deal.model, deal.phone);
+}
+
+function copyAndOpenZaloChat(num) {
+  copyZaloOutreachMsg(num);
+  const rawPhone = document.getElementById("zalo-phone-input")?.value || "";
+  const digits = extractPhoneForZalo(rawPhone) || rawPhone.replace(/[^\d]/g, "");
+  if (!digits) {
+    if (typeof showToast === "function") showToast("Đã copy tin! Nhập thêm số SĐT để mở thẳng Zalo.", true);
+    return;
+  }
+  window.open(`https://zalo.me/${digits}`, "_blank", "noopener");
 }
 
 function copyZaloOutreachMsg(num) {
