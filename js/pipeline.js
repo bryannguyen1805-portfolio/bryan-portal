@@ -318,15 +318,28 @@ function mapBportalStageToSheetStage(stage, isPaused) {
   return "Connected";
 }
 
-function syncPipelineDealToSheet(deal) {
-  if (!deal || typeof postDataToGoogleSheets !== "function") return;
+function getConfiguredLeadsSheetTarget() {
+  const userEmail = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "").trim().toLowerCase();
   const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
   const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   const gidMatch = savedUrl.match(/gid=(\d+)/);
+  if (idMatch) {
+    return { sheetId: idMatch[1], gid: gidMatch ? gidMatch[1] : "" };
+  }
+  if (userEmail === "tri.nguyen2@vietunion.com.vn") {
+    return { sheetId: "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y", gid: "1276224044" };
+  }
+  return { sheetId: "", gid: "" };
+}
+
+function syncPipelineDealToSheet(deal) {
+  if (!deal || typeof postDataToGoogleSheets !== "function") return;
+  const target = getConfiguredLeadsSheetTarget();
+  if (!target.sheetId) return;
   postDataToGoogleSheets({
     action: "SYNC_PIPELINE_LEAD",
-    sheet_id: idMatch ? idMatch[1] : "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y",
-    gid: gidMatch ? gidMatch[1] : "1276224044",
+    sheet_id: target.sheetId,
+    gid: target.gid,
     sheet_stage: mapBportalStageToSheetStage(deal.stage, deal.paused),
     append_if_missing: true,
     deal: deal
@@ -353,23 +366,28 @@ function isExternalLeadActiveForPipeline(row) {
   );
 }
 
+let _isSyncingPipeline = false;
+
 async function syncPipelineDealsFromSheet(silent = false) {
+  if (_isSyncingPipeline) return;
   if (typeof isDemoUser === "function" && isDemoUser()) return;
   const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
   if (!apiUrl) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
   const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
   if (!userEmail) return;
-
-  const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
-  const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  const gidMatch = savedUrl.match(/gid=(\d+)/);
-  const sheetId = idMatch ? idMatch[1] : "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y";
-  const gid = gidMatch ? gidMatch[1] : "1276224044";
+  const target = getConfiguredLeadsSheetTarget();
+  if (!target.sheetId) {
+    if (!silent && typeof showToast === "function") {
+      showToast("Chưa gắn link Google Sheet Leads riêng. Bấm 'Nạp từ Excel / Sheet' để dán link Sheet của bạn.", true);
+    }
+    return;
+  }
+  _isSyncingPipeline = true;
 
   try {
     const sep = apiUrl.includes("?") ? "&" : "?";
-    const url = `${apiUrl}${sep}action=getExternalLeads&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}&sheet_id=${encodeURIComponent(sheetId)}&gid=${encodeURIComponent(gid)}`;
+    const url = `${apiUrl}${sep}action=getExternalLeads&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}&sheet_id=${encodeURIComponent(target.sheetId)}&gid=${encodeURIComponent(target.gid)}`;
     const res = await fetch(url);
     const data = await res.json();
     if (!data || !data.success || !Array.isArray(data.leads)) {
@@ -437,6 +455,8 @@ async function syncPipelineDealsFromSheet(silent = false) {
     if (!silent && typeof showToast === "function") {
       showToast("Không thể đồng bộ Phễu Bán Hàng từ Google Sheet.", true);
     }
+  } finally {
+    _isSyncingPipeline = false;
   }
 }
 

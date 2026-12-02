@@ -672,23 +672,33 @@ async function postDataToGoogleSheets(payload) {
   }
 }
 
-// Tự động đồng bộ ngầm khi chuyển lại tab/app trên điện thoại hoặc mỗi 25 giây
+// Tự động đồng bộ ngầm khi chuyển lại tab/app hoặc đang mở màn hình (3-4 giây cho Phễu, 8 giây cho các tab khác)
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && !IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 4000) {
+  if (document.visibilityState === "visible" && !IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 1500) {
     syncDataFromGoogleSheets(false, true);
   }
 });
 
 window.addEventListener("focus", () => {
-  if (!IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 6000) {
+  if (!IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 2000) {
     syncDataFromGoogleSheets(false, true);
   }
 });
 
 setInterval(() => {
-  if (!document.hidden && !IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 24000) {
+  if (document.hidden || IS_LOCAL_PREVIEW) return;
+  const pipelineView = document.getElementById("view-PIPELINE");
+  const isPipelineActive = pipelineView && !pipelineView.classList.contains("hidden");
+  if (isPipelineActive && typeof syncPipelineDealsFromSheet === "function") {
+    if (Date.now() - lastCloudPullAt > 11500) {
+      lastCloudPullAt = Date.now();
+      syncPipelineDealsFromSheet(true);
+    }
+    return;
+  }
+  if (Date.now() - lastCloudPullAt > 19500) {
     syncDataFromGoogleSheets(false, true);
   }
-}, 25000);
+}, 12000);
 
 
