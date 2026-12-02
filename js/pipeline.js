@@ -323,7 +323,8 @@ function syncPipelineDealToSheet(deal) {
   const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
   const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   const gidMatch = savedUrl.match(/gid=(\d+)/);
-  postDataToGoogleSheets("SYNC_PIPELINE_LEAD", {
+  postDataToGoogleSheets({
+    action: "SYNC_PIPELINE_LEAD",
     sheet_id: idMatch ? idMatch[1] : "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y",
     gid: gidMatch ? gidMatch[1] : "1276224044",
     sheet_stage: mapBportalStageToSheetStage(deal.stage, deal.paused),
