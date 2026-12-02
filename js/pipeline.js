@@ -294,13 +294,53 @@ function onPipelineColDrop(e, targetStage) {
   if (dealId) moveDealStage(dealId, targetStage);
 }
 
+function mapSheetStageToBportalStage(sheetStage) {
+  const s = String(sheetStage || "").trim().toLowerCase();
+  if (!s) return { stage: "STAGE_OPEN", paused: false };
+  if (s.includes("closed lost")) return { stage: "STAGE_OPEN", paused: true };
+  if (s.includes("closed won") || s.includes("ký kết kỹ thuật") || s.includes("tích hợp") || s.includes("pilot") || s.includes("activated") || s.includes("transacting")) {
+    return { stage: "STAGE_WON", paused: false };
+  }
+  if (s.includes("báo giá") || s.includes("proposal") || s.includes("negotiation")) {
+    return { stage: "STAGE_NEGOTIATE", paused: false };
+  }
+  if (s.includes("qualified") || s.includes("meeting")) {
+    return { stage: "STAGE_CONSULT", paused: false };
+  }
+  return { stage: "STAGE_OPEN", paused: false };
+}
+
+function mapBportalStageToSheetStage(stage, isPaused) {
+  if (isPaused) return "Closed Lost";
+  if (stage === "STAGE_CONSULT") return "Meeting";
+  if (stage === "STAGE_NEGOTIATE") return "Negotiation";
+  if (stage === "STAGE_WON") return "Closed Won";
+  return "Connected";
+}
+
+function syncPipelineDealToSheet(deal) {
+  if (!deal || typeof postDataToGoogleSheets !== "function") return;
+  const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
+  const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  const gidMatch = savedUrl.match(/gid=(\d+)/);
+  postDataToGoogleSheets("SYNC_PIPELINE_LEAD", {
+    sheet_id: idMatch ? idMatch[1] : "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y",
+    gid: gidMatch ? gidMatch[1] : "1276224044",
+    sheet_stage: mapBportalStageToSheetStage(deal.stage, deal.paused),
+    append_if_missing: true,
+    deal: deal
+  });
+}
+
 function moveDealStage(dealId, targetStage) {
   const deals = ensurePipelineDealsState();
   const deal = deals.find(d => d.id === dealId);
   if (!deal || deal.stage === targetStage) return;
   deal.stage = targetStage;
+  deal.sheet_stage = mapBportalStageToSheetStage(targetStage, deal.paused);
   saveStateStorage();
   renderPipelineView();
+  syncPipelineDealToSheet(deal);
   const st = PIPELINE_STAGES.find(s => s.id === targetStage);
   if (typeof showToast === "function") {
     showToast(`Đã chuyển "${deal.brand}" sang ${st ? st.title : targetStage}`);
@@ -319,6 +359,7 @@ function quickAddDealNote(dealId) {
   deal.notes.unshift(`[${stamp}] ${note.trim()}`);
   saveStateStorage();
   renderPipelineView();
+  syncPipelineDealToSheet(deal);
   if (typeof showToast === "function") showToast("Đã lưu ghi chú nhanh!");
 }
 
@@ -334,8 +375,10 @@ function togglePauseDeal(dealId, pauseState) {
   } else {
     deal.paused = false;
   }
+  deal.sheet_stage = mapBportalStageToSheetStage(deal.stage, deal.paused);
   saveStateStorage();
   renderPipelineView();
+  syncPipelineDealToSheet(deal);
 }
 
 function openHandedOverOnboarding(obId) {
@@ -527,6 +570,7 @@ function handleSaveDeal(e) {
   const now = new Date();
   const stamp = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}`;
 
+  let savedDeal = null;
   if (id) {
     const deal = deals.find(d => d.id === id);
     if (deal) {
@@ -538,16 +582,18 @@ function handleSaveDeal(e) {
       deal.model = model;
       deal.expected_gmv = expected_gmv;
       deal.stage = stage;
+      deal.sheet_stage = mapBportalStageToSheetStage(stage, deal.paused);
       deal.next_action = next_action;
       deal.followup_date = followup_date;
       if (noteText) {
         if (!Array.isArray(deal.notes)) deal.notes = [];
         deal.notes.unshift(`[${stamp}] ${noteText}`);
       }
+      savedDeal = deal;
     }
   } else {
     const todayIso = typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10);
-    deals.unshift({
+    savedDeal = {
       id: "deal-" + Date.now().toString().slice(-5),
       brand,
       legal_name,
@@ -557,17 +603,20 @@ function handleSaveDeal(e) {
       model,
       expected_gmv,
       stage,
+      sheet_stage: mapBportalStageToSheetStage(stage, false),
       next_action,
       followup_date,
       created_at: todayIso,
       notes: noteText ? [`[${stamp}] ${noteText}`] : [],
       paused: false,
       handed_over_ob_id: ""
-    });
+    };
+    deals.unshift(savedDeal);
   }
 
   saveStateStorage();
   closeDealModal();
   renderPipelineView();
+  if (savedDeal) syncPipelineDealToSheet(savedDeal);
   if (typeof showToast === "function") showToast(id ? `Đã cập nhật "${brand}"` : `Đã thêm thương vụ "${brand}"`);
 }

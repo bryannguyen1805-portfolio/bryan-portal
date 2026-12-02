@@ -226,9 +226,13 @@ function promoteImportedLeadToPipeline(idx, btnEl) {
   if (!item) return;
   const deals = ensurePipelineDealsState();
   const todayIso = typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10);
+  const mapped = typeof mapSheetStageToBportalStage === "function"
+    ? mapSheetStageToBportalStage(item.deal_stage)
+    : { stage: "STAGE_OPEN", paused: false };
 
-  deals.unshift({
+  const newDeal = {
     id: "deal-" + Date.now().toString().slice(-5) + "-" + idx,
+    lead_id: item.lead_id || "",
     brand: item.brand,
     legal_name: item.legal_name || "",
     tax_code: item.tax_code || "",
@@ -237,21 +241,25 @@ function promoteImportedLeadToPipeline(idx, btnEl) {
     phone: item.phone || "",
     model: item.model || "",
     expected_gmv: "",
-    stage: "STAGE_OPEN",
+    stage: mapped.stage,
+    sheet_stage: item.deal_stage || "Connected",
     next_action: item.next_action || "Liên hệ trao đổi chi tiết",
     followup_date: /^\d{4}-\d{2}-\d{2}$/.test(item.followup_date || "") ? item.followup_date : todayIso,
     created_at: todayIso,
     notes: [item.note ? item.note : "Nạp từ danh sách Lead Excel/Sheet (đã đồng ý mở cuộc trò chuyện)."],
-    paused: false,
+    paused: mapped.paused,
+    pause_reason: mapped.paused ? "Closed Lost (Sheet)" : "",
     handed_over_ob_id: ""
-  });
+  };
 
+  deals.unshift(newDeal);
   saveStateStorage();
   renderPipelineView();
+  if (typeof syncPipelineDealToSheet === "function") syncPipelineDealToSheet(newDeal);
   if (btnEl) {
     btnEl.textContent = "Đã đưa vào ✓";
     btnEl.disabled = true;
     btnEl.className = "px-3 py-1.5 rounded-lg bg-slate-200 text-slate-600 text-[11px] font-bold shrink-0";
   }
-  if (typeof showToast === "function") showToast(`Đã đưa "${item.brand}" vào Cột 1 của Phễu!`);
+  if (typeof showToast === "function") showToast(`Đã đưa "${item.brand}" vào Phễu!`);
 }

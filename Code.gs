@@ -678,6 +678,29 @@ function doGet(e) {
       return resJSON({ success: true, meetings: mergedMeetings, message: "Đã đồng bộ lịch 2 chiều với Google Calendar!" });
     }
 
+    if (action === "getExternalLeads") {
+      const sheetId = String(e.parameter.sheet_id || DEFAULT_EXTERNAL_LEADS_SHEET_ID).trim();
+      const gid = String(e.parameter.gid || DEFAULT_EXTERNAL_LEADS_GID).trim();
+      const targetSheet = openExternalLeadSheet_(sheetId, gid);
+      if (!targetSheet) return resJSON({ success: false, error: "Không mở được Google Sheet Leads (" + sheetId + ")." });
+      const values = targetSheet.getDataRange().getValues();
+      if (values.length < 2) return resJSON({ success: true, leads: [] });
+      const headers = values[0].map(h => String(h || "").trim());
+      const leads = [];
+      for (let r = 1; r < values.length; r++) {
+        const obj = {};
+        let hasData = false;
+        headers.forEach((h, cIdx) => {
+          if (!h) return;
+          const val = values[r][cIdx];
+          if (val !== "" && val !== null && val !== undefined) hasData = true;
+          obj[h] = val instanceof Date ? Utilities.formatDate(val, "Asia/Ho_Chi_Minh", "yyyy-MM-dd") : String(val || "");
+        });
+        if (hasData) leads.push(obj);
+      }
+      return resJSON({ success: true, leads: leads });
+    }
+
     const ownMerchants = filterByOwner(getSheetRowsAsObjects(userSs, "Merchants"), userEmail).map(m => {
       if (m.commercial_spec_json) {
         try { m.commercial_spec = JSON.parse(m.commercial_spec_json); } catch (err) { m.commercial_spec = {}; }
@@ -1138,6 +1161,77 @@ function doPost(e) {
       return resJSON({ success: false, message: "Không tìm thấy dự án thuộc quyền sở hữu của " + ownerEmail });
     }
 
+    if (action === "SYNC_PIPELINE_LEAD") {
+      const sheetId = String(body.sheet_id || DEFAULT_EXTERNAL_LEADS_SHEET_ID).trim();
+      const gid = String(body.gid || DEFAULT_EXTERNAL_LEADS_GID).trim();
+      const targetSheet = openExternalLeadSheet_(sheetId, gid);
+      if (!targetSheet) return resJSON({ success: false, message: "Không mở được Google Sheet Leads (" + sheetId + ")." });
+
+      const deal = body.deal || {};
+      const values = targetSheet.getDataRange().getValues();
+      if (values.length === 0) return resJSON({ success: false, message: "Google Sheet Leads chưa có dòng tiêu đề." });
+      const headers = values[0].map(h => String(h || "").trim());
+
+      const colLeadId = findHeaderColIndex_(headers, ["lead id"]);
+      const colBrand = findHeaderColIndex_(headers, ["thương hiệu", "brand", "chuỗi"]);
+      const colLegal = findHeaderColIndex_(headers, ["pháp nhân", "legal"]);
+      const colMst = findHeaderColIndex_(headers, ["mst", "mã số thuế"]);
+      const colStage = findHeaderColIndex_(headers, ["deal stage"]);
+      const colNextAction = findHeaderColIndex_(headers, ["next action"]);
+      const colNextDue = findHeaderColIndex_(headers, ["next action due"]);
+      const colNote = findHeaderColIndex_(headers, ["ghi chú & giả thuyết", "ghi chú"]);
+      const colUpdated = findHeaderColIndex_(headers, ["ngày cập nhật"]);
+      const colContact = findHeaderColIndex_(headers, ["contact công khai", "contact"]);
+      const colModel = findHeaderColIndex_(headers, ["giải pháp payoo", "giải pháp"]);
+
+      const targetLeadId = String(deal.lead_id || "").trim().toLowerCase();
+      const targetBrand = String(deal.brand || "").trim().toLowerCase();
+      let matchedRowIdx = -1;
+
+      for (let r = 1; r < values.length; r++) {
+        const rowLeadId = colLeadId >= 0 ? String(values[r][colLeadId] || "").trim().toLowerCase() : "";
+        const rowBrand = colBrand >= 0 ? String(values[r][colBrand] || "").trim().toLowerCase() : "";
+        if ((targetLeadId && rowLeadId === targetLeadId) || (targetBrand && rowBrand === targetBrand)) {
+          matchedRowIdx = r + 1;
+          break;
+        }
+      }
+
+      const todayStr = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
+      const sheetStage = String(body.sheet_stage || "").trim();
+      const latestNote = Array.isArray(deal.notes) && deal.notes.length > 0 ? String(deal.notes[0] || "") : "";
+
+      if (matchedRowIdx > 0) {
+        if (colStage >= 0 && sheetStage) targetSheet.getRange(matchedRowIdx, colStage + 1).setValue(sheetStage);
+        if (colNextAction >= 0 && deal.next_action !== undefined) targetSheet.getRange(matchedRowIdx, colNextAction + 1).setValue(String(deal.next_action || ""));
+        if (colNextDue >= 0 && deal.followup_date !== undefined) targetSheet.getRange(matchedRowIdx, colNextDue + 1).setValue(String(deal.followup_date || ""));
+        if (colLegal >= 0 && deal.legal_name) targetSheet.getRange(matchedRowIdx, colLegal + 1).setValue(String(deal.legal_name));
+        if (colMst >= 0 && deal.tax_code) targetSheet.getRange(matchedRowIdx, colMst + 1).setValue(String(deal.tax_code));
+        if (colNote >= 0 && latestNote) targetSheet.getRange(matchedRowIdx, colNote + 1).setValue(latestNote);
+        if (colUpdated >= 0) targetSheet.getRange(matchedRowIdx, colUpdated + 1).setValue(todayStr);
+        return resJSON({ success: true, mode: "updated", row: matchedRowIdx, message: "Đã đồng bộ lên Google Sheet Leads!" });
+      }
+
+      if (body.append_if_missing !== false && targetBrand) {
+        const newRow = new Array(headers.length).fill("");
+        if (colLeadId >= 0) newRow[colLeadId] = deal.lead_id || ("BP-" + Date.now().toString().slice(-6));
+        if (colBrand >= 0) newRow[colBrand] = deal.brand || "";
+        if (colLegal >= 0) newRow[colLegal] = deal.legal_name || "";
+        if (colMst >= 0) newRow[colMst] = deal.tax_code || "";
+        if (colContact >= 0) newRow[colContact] = [deal.contact_name, deal.phone].filter(Boolean).join(" • ");
+        if (colModel >= 0) newRow[colModel] = deal.model || "";
+        if (colStage >= 0) newRow[colStage] = sheetStage || "Connected";
+        if (colNextAction >= 0) newRow[colNextAction] = deal.next_action || "";
+        if (colNextDue >= 0) newRow[colNextDue] = deal.followup_date || "";
+        if (colNote >= 0) newRow[colNote] = latestNote;
+        if (colUpdated >= 0) newRow[colUpdated] = todayStr;
+        targetSheet.appendRow(newRow);
+        return resJSON({ success: true, mode: "appended", message: "Đã thêm thương vụ mới vào Google Sheet Leads!" });
+      }
+
+      return resJSON({ success: true, mode: "skipped", message: "Không tìm thấy dòng khớp trên Sheet." });
+    }
+
     return resJSON({ success: false, message: "Action không hợp lệ: " + action });
   } catch (err) {
     return resJSON({ success: false, error: err.toString() });
@@ -1585,3 +1679,38 @@ function checkAndSendUpcomingFcmPush() {
     props.setProperty("FCM_SENT_ALERTS_LOG", JSON.stringify(sentMap));
   }
 }
+
+const DEFAULT_EXTERNAL_LEADS_SHEET_ID = "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y";
+const DEFAULT_EXTERNAL_LEADS_GID = "1276224044";
+
+function openExternalLeadSheet_(sheetId, gid) {
+  try {
+    const extSs = SpreadsheetApp.openById(sheetId);
+    const sheets = extSs.getSheets();
+    const gidStr = String(gid || "").trim();
+    if (gidStr) {
+      for (let i = 0; i < sheets.length; i++) {
+        if (String(sheets[i].getSheetId()) === gidStr) return sheets[i];
+      }
+    }
+    return sheets[0] || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function findHeaderColIndex_(headers, candidates) {
+  const lowerHeaders = headers.map(h => String(h || "").trim().toLowerCase());
+  for (let c = 0; c < candidates.length; c++) {
+    const kw = candidates[c].toLowerCase();
+    const exactIdx = lowerHeaders.indexOf(kw);
+    if (exactIdx >= 0) return exactIdx;
+  }
+  for (let c = 0; c < candidates.length; c++) {
+    const kw = candidates[c].toLowerCase();
+    const partialIdx = lowerHeaders.findIndex(h => h.includes(kw));
+    if (partialIdx >= 0) return partialIdx;
+  }
+  return -1;
+}
+
