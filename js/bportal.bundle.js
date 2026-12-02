@@ -1650,20 +1650,27 @@ function renderAllSyncedViews() {
   if (typeof renderTasksMainView === "function") renderTasksMainView();
 }
 
-async function syncDataFromGoogleSheets(forcePreviewPull = false) {
+let isSyncingFromCloud = false;
+let lastCloudPullAt = 0;
+
+async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false) {
   if (typeof isDemoUser === "function" && isDemoUser()) return;
   if (IS_LOCAL_PREVIEW && !forcePreviewPull && localStorage.getItem(getUserStateStorageKey())) {
     // Giữ nguyên dữ liệu thử nghiệm đang test trên máy khi reload trang
     return;
   }
+  if (silent && (isSyncingFromCloud || cloudSyncTimer !== null)) return;
   if (!API_ENDPOINT) {
-    showToast("Chưa cấu hình URL Google Apps Script. Vui lòng bấm Cài Đặt!");
-    openApiConfigModal();
+    if (!silent) {
+      showToast("Chưa cấu hình URL Google Apps Script. Vui lòng bấm Cài Đặt!");
+      openApiConfigModal();
+    }
     return;
   }
 
+  isSyncingFromCloud = true;
   const syncIcon = document.getElementById("sync-icon");
-  if (syncIcon) syncIcon.classList.add("animate-spin");
+  if (syncIcon && !silent) syncIcon.classList.add("animate-spin");
 
   try {
     const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
@@ -1696,18 +1703,22 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false) {
     }
 
     renderAllSyncedViews();
+    lastCloudPullAt = Date.now();
     if (typeof syncPipelineDealsFromSheet === "function") {
       syncPipelineDealsFromSheet(true);
     }
-    showToast(
-      IS_LOCAL_PREVIEW
-        ? "✓ Đã tải bản sao mới nhất từ Google Sheets (Chế độ Chỉ Đọc Local)."
-        : "✓ Đã đồng bộ dữ liệu mới nhất từ Google Sheets!"
-    );
+    if (!silent) {
+      showToast(
+        IS_LOCAL_PREVIEW
+          ? "✓ Đã tải bản sao mới nhất từ Google Sheets (Chế độ Chỉ Đọc Local)."
+          : "✓ Đã đồng bộ dữ liệu mới nhất từ Google Sheets!"
+      );
+    }
   } catch (err) {
     console.warn("Lỗi fetch API:", err);
-    showToast("Không thể kết nối Google Sheets, duy trì Offline Data.");
+    if (!silent) showToast("Không thể kết nối Google Sheets, duy trì Offline Data.");
   } finally {
+    isSyncingFromCloud = false;
     if (syncIcon) syncIcon.classList.remove("animate-spin");
   }
 }
@@ -1763,6 +1774,26 @@ async function postDataToGoogleSheets(payload) {
     console.error("Lỗi POST API:", err);
   }
 }
+
+// Tự động đồng bộ ngầm khi chuyển lại tab/app trên điện thoại hoặc mỗi 25 giây
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 4000) {
+    syncDataFromGoogleSheets(false, true);
+  }
+});
+
+window.addEventListener("focus", () => {
+  if (!IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 6000) {
+    syncDataFromGoogleSheets(false, true);
+  }
+});
+
+setInterval(() => {
+  if (!document.hidden && !IS_LOCAL_PREVIEW && Date.now() - lastCloudPullAt > 24000) {
+    syncDataFromGoogleSheets(false, true);
+  }
+}, 25000);
+
 
 
 ;
