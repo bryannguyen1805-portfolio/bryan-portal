@@ -332,6 +332,113 @@ function syncPipelineDealToSheet(deal) {
   });
 }
 
+function isExternalLeadActiveForPipeline(row) {
+  const stageStr = String(row["Deal Stage"] || "").trim().toLowerCase();
+  const leadId = String(row["Lead ID"] || "").trim().toUpperCase();
+  if (leadId.startsWith("BP-")) return true;
+  if (!stageStr) return false;
+  return (
+    stageStr.includes("connected") ||
+    stageStr.includes("qualified") ||
+    stageStr.includes("meeting") ||
+    stageStr.includes("báo giá") ||
+    stageStr.includes("proposal") ||
+    stageStr.includes("negotiation") ||
+    stageStr.includes("closed won") ||
+    stageStr.includes("closed lost") ||
+    stageStr.includes("ký kết kỹ thuật") ||
+    stageStr.includes("tích hợp") ||
+    stageStr.includes("pilot")
+  );
+}
+
+async function syncPipelineDealsFromSheet(silent = false) {
+  if (typeof isDemoUser === "function" && isDemoUser()) return;
+  const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
+  if (!apiUrl) return;
+  const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
+  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
+  if (!userEmail) return;
+
+  const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
+  const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  const gidMatch = savedUrl.match(/gid=(\d+)/);
+  const sheetId = idMatch ? idMatch[1] : "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y";
+  const gid = gidMatch ? gidMatch[1] : "1276224044";
+
+  try {
+    const sep = apiUrl.includes("?") ? "&" : "?";
+    const url = `${apiUrl}${sep}action=getExternalLeads&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}&sheet_id=${encodeURIComponent(sheetId)}&gid=${encodeURIComponent(gid)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data || !data.success || !Array.isArray(data.leads)) {
+      if (!silent && typeof showToast === "function") {
+        showToast("Chưa kéo được Leads từ Sheet (hãy kiểm tra đã cập nhật Code.gs lên Apps Script chưa).", true);
+      }
+      return;
+    }
+
+    const activeRows = data.leads.filter(isExternalLeadActiveForPipeline);
+    const existing = ensurePipelineDealsState();
+    const existingByKey = new Map();
+    existing.forEach(d => {
+      if (d.lead_id) existingByKey.set("id:" + d.lead_id.toLowerCase(), d);
+      if (d.brand) existingByKey.set("brand:" + d.brand.toLowerCase(), d);
+    });
+
+    const cleanVal = v => (/^unknown$/i.test(String(v || "").trim()) ? "" : String(v || "").trim());
+    const syncedDeals = activeRows.map((row, idx) => {
+      const leadId = cleanVal(row["Lead ID"]);
+      const brand = cleanVal(row["Thương hiệu"]) || cleanVal(row["Pháp nhân"]);
+      if (!brand) return null;
+      const prev = (leadId && existingByKey.get("id:" + leadId.toLowerCase())) || existingByKey.get("brand:" + brand.toLowerCase()) || null;
+      const mapped = mapSheetStageToBportalStage(row["Deal Stage"]);
+      const noteText = cleanVal(row["Ghi chú & giả thuyết"] || row["Ghi chú"]);
+      const notes = prev && Array.isArray(prev.notes) && prev.notes.length > 0 ? prev.notes : (noteText ? [noteText] : []);
+      if (noteText && notes[0] !== noteText && (!prev || prev.notes?.[0] !== noteText)) {
+        notes[0] = noteText;
+      }
+
+      return {
+        id: prev ? prev.id : ("deal-sh-" + (leadId || idx)),
+        lead_id: leadId,
+        brand,
+        legal_name: cleanVal(row["Pháp nhân"]) || (prev ? prev.legal_name : ""),
+        tax_code: cleanVal(row["MST"]) || (prev ? prev.tax_code : ""),
+        industry: cleanVal(row["Ngành"]) || (prev ? prev.industry : ""),
+        contact_name: prev ? prev.contact_name : "",
+        phone: cleanVal(row["Contact công khai"]) || (prev ? prev.phone : ""),
+        model: cleanVal(row["Giải pháp Payoo"]) || (prev ? prev.model : ""),
+        expected_gmv: prev ? prev.expected_gmv : "",
+        stage: mapped.stage,
+        sheet_stage: cleanVal(row["Deal Stage"]),
+        next_action: cleanVal(row["Next Action"]) || (prev ? prev.next_action : ""),
+        followup_date: cleanVal(row["Next Action Due"]) || (prev ? prev.followup_date : ""),
+        created_at: cleanVal(row["Ngày cập nhật"] || row["Ngày quét"]) || (prev ? prev.created_at : ""),
+        notes,
+        paused: mapped.paused,
+        pause_reason: mapped.paused ? "Closed Lost (Sheet)" : "",
+        handed_over_ob_id: prev ? (prev.handed_over_ob_id || "") : ""
+      };
+    }).filter(Boolean);
+
+    if (syncedDeals.length > 0) {
+      state.deals = syncedDeals;
+      if (typeof getUserStateStorageKey === "function") {
+        localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
+      }
+      renderPipelineView();
+    }
+    if (!silent && typeof showToast === "function") {
+      showToast(`✓ Đã đồng bộ ${syncedDeals.length} thương vụ từ Google Sheet Leads!`);
+    }
+  } catch (err) {
+    if (!silent && typeof showToast === "function") {
+      showToast("Không thể đồng bộ Phễu Bán Hàng từ Google Sheet.", true);
+    }
+  }
+}
+
 function moveDealStage(dealId, targetStage) {
   const deals = ensurePipelineDealsState();
   const deal = deals.find(d => d.id === dealId);

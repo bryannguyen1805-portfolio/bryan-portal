@@ -102,6 +102,9 @@ function navigateTo(screenId) {
     renderOnboardingView();
   } else if (screenId === 'PIPELINE') {
     if (typeof renderPipelineView === "function") renderPipelineView();
+    if (typeof syncPipelineDealsFromSheet === "function" && (typeof IS_LOCAL_PREVIEW === "undefined" || !IS_LOCAL_PREVIEW)) {
+      syncPipelineDealsFromSheet(true);
+    }
   } else if (screenId === 'CALENDAR') {
     renderCalendarView();
   } else if (screenId === 'TASKS') {

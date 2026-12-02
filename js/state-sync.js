@@ -593,6 +593,9 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false) {
     }
 
     renderAllSyncedViews();
+    if (typeof syncPipelineDealsFromSheet === "function") {
+      syncPipelineDealsFromSheet(true);
+    }
     showToast(
       IS_LOCAL_PREVIEW
         ? "✓ Đã tải bản sao mới nhất từ Google Sheets (Chế độ Chỉ Đọc Local)."
@@ -620,6 +623,9 @@ async function resetLocalPreviewData() {
       onboardingList = buildDemoOnboardingList();
     }
     renderAllSyncedViews();
+    if (typeof syncPipelineDealsFromSheet === "function") {
+      syncPipelineDealsFromSheet(true);
+    }
     showToast("✓ Đã reset dữ liệu thử nghiệm về trạng thái ban đầu!");
     return;
   }
