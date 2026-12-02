@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Bryan Portal (BPortal) — Nền tảng điều phối triển khai &amp; vận hành chuỗi đối tác B2B, quản lý Onboarding SOP, nhiệm vụ, lịch họp và tra cứu MCC." />
   <link rel="canonical" href="https://bryanportal.io.vn/" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <!-- Chống lưu Cache trình duyệt cho file HTML chính -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -2227,35 +2228,7 @@
     </button>
   </nav>
 
-  <!-- ================= 4. CORE JAVASCRIPT ENGINE (VERSIONED CACHE-BUSTING) ================= -->
-  <script defer src="js/auth.js?v=3.9.12"></script>
-  <script defer src="js/demo-data.js?v=1.0.0"></script>
-  <script defer src="js/state-sync.js?v=3.10.1"></script>
-  <script defer src="js/navigation.js?v=1.0.0"></script>
-  <script defer src="js/meetings.js?v=1.0.0"></script>
-  <script defer src="js/dashboard.js?v=3.11.3"></script>
-  <script defer src="js/projects.js?v=3.11.7"></script>
-  <script defer src="js/project-modals.js?v=1.0.0"></script>
-  <script defer src="js/partner-report.js?v=1.0.0"></script>
-  <script defer src="js/tasks.js?v=3.10.0"></script>
-  <script defer src="js/sla-engine.js?v=3.10.0"></script>
-  <script defer src="js/email-templates.js?v=3.11.2"></script>
-  <script defer src="js/attio-engine.js?v=3.10.0"></script>
-  <script defer src="js/mcc-data.js?v=3.9.37"></script>
-  <script defer src="js/mcc-lookup.js?v=3.10.0"></script>
-  <script defer src="js/push-pwa.js?v=3.9.34"></script>
-  <script defer src="js/app-launcher.js?v=3.9.24"></script>
-  <script defer src="js/omnibar-parsers.js?v=1.0.0"></script>
-  <script defer src="js/omnibar.js?v=3.11.1"></script>
-  <script defer src="js/notifications-automation.js?v=3.9.36"></script>
-  <script defer src="js/automation-rules.js?v=1.0.0"></script>
-  <script defer src="js/undo-engine.js?v=3.8.0"></script>
-  <script defer src="js/vetting.js?v=1.0.0"></script>
-  <script defer src="js/onboarding.js?v=3.10.1"></script>
-  <script defer src="js/calendar.js?v=3.10.1"></script>
-  <script defer src="js/pipeline.js?v=1.0.0"></script>
-  <script defer src="js/pipeline-import.js?v=1.0.0"></script>
-  <script defer src="js/pipeline-zalo.js?v=1.0.0"></script>
-  <script defer src="js/file-tools.js?v=1.0.0"></script>
+  <!-- ================= 4. CORE JAVASCRIPT ENGINE (BUNDLED FOR FAST LOAD) ================= -->
+  <script defer src="js/bportal.bundle.js?v=3.12.0"></script>
 </body>
 </html>
