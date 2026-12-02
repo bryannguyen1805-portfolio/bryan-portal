@@ -683,8 +683,12 @@ function renderOnboardingView() {
           </div>
         </div>
 
-        <!-- Right: Graduation Button + Quick Filter Pills + Delete -->
+        <!-- Right: Copy Pad + Graduation Button + Quick Filter Pills + Delete -->
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openOnboardingCopyDrawer('${activeOb.id}')" class="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-[11px] font-bold flex items-center space-x-1 transition" title="Mở bảng Copy nhanh 1 chạm & Mã TKVH">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-teal-600"></i>
+            <span>Hồ sơ Copy nhanh</span>
+          </button>
           ${activeOb.graduated ? `
             <button onclick="selectMerchant('${activeOb.linked_merchant_id}'); navigateTo('PROJECTS');" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-[11px] font-bold flex items-center space-x-1 transition">
               <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>

@@ -28,6 +28,7 @@ LOAD_ORDER = [
     "js/undo-engine.js",
     "js/vetting.js",
     "js/onboarding.js",
+    "js/onboarding-copy.js",
     "js/calendar.js",
     "js/pipeline.js",
     "js/pipeline-import.js",
