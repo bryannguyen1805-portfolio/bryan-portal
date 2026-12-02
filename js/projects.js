@@ -539,79 +539,53 @@ function renderMerchantWorkspaceBody() {
 
     leftColumnHtml = `
       <div class="lg:col-span-8 space-y-4">
-        <!-- HEADER CHUỖI + SUB-TABS TÍCH HỢP -->
+        <!-- HEADER CHUỖI TỐI GIẢN + SUB-TABS -->
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center space-x-3.5">
+            <div class="flex items-center space-x-3.5 min-w-0">
               <button type="button" onclick="openMerchantLogoModal('${merchant.id}')" class="relative group shrink-0" title="Bấm để gắn hoặc đổi logo đối tác">
                 ${renderMerchantAvatarHtml(merchant, "w-12 h-12 rounded-2xl shadow-sm", "text-xl")}
                 <span class="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded-full bg-slate-900 text-white text-[9px] font-bold opacity-0 group-hover:opacity-100 transition">Logo</span>
               </button>
-              <div>
+              <div class="min-w-0">
                 <div class="flex items-center flex-wrap gap-2">
                   <h2 class="text-lg font-black text-slate-900 tracking-tight">${merchant.name}</h2>
-                  <button type="button" onclick="editMerchantName('${merchant.id}')" class="p-1 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-teal-50 transition" title="Đổi tên chuỗi đối tác">
-                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <button type="button" onclick="deleteMerchant('${merchant.id}')" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa chuỗi đối tác này">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  </button>
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">${merchant.alias}</span>
-                  <button type="button" onclick="editMerchantBrandName('${merchant.id}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition" title="Bấm để đặt Tên Thương Hiệu (dùng tạo mã TKVH)">
-                    Thương hiệu: ${merchant.brand_name || merchant.name}
-                  </button>
-                  <button type="button" onclick="editMerchantTaxCode('${merchant.id}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border transition ${
-                    merchant.tax_code ? 'bg-slate-100 hover:bg-teal-50 text-slate-800 border-slate-300' : 'bg-slate-50 hover:bg-teal-50 text-slate-500 border-dashed border-slate-300'
-                  }" title="Bấm để cập nhật / copy Mã Số Thuế (MST)">
-                    ${merchant.tax_code ? `MST: ${merchant.tax_code}` : '+ Thêm MST'}
-                  </button>
-                  <button type="button" onclick="editMerchantContractExpiry('${merchant.id}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition ${
-                    merchant.contract_expiry_date ? 'bg-slate-50 hover:bg-amber-50 text-slate-700 border-slate-200' : 'bg-slate-50 hover:bg-teal-50 text-slate-500 border-dashed border-slate-300'
-                  }" title="Bấm để cập nhật ngày hết hạn hợp đồng (tự nhắc gia hạn trước 30 ngày)">
-                    ${merchant.contract_expiry_date ? `Hạn HĐ: ${merchant.contract_expiry_date}` : '+ Đặt hạn hợp đồng'}
-                  </button>
                   ${(() => {
                     const hs = computeMerchantHealthScore(merchant);
-                    return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${hs.cls}" title="Merchant Health Score 360°">Sức khỏe: ${hs.score}/100 • ${hs.label}</span>`;
+                    return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${hs.cls}" title="Điểm sức khỏe đối tác">Sức khỏe: ${hs.score}/100 • ${hs.label}</span>`;
                   })()}
-                  <button type="button" onclick="editMerchantSharedWith('${merchant.id}')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition ${
-                    merchant._shared || merchant.shared_with ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-slate-50 hover:bg-teal-50 text-slate-500 border-dashed border-slate-300'
-                  }" title="Chia sẻ chuỗi với thành viên phòng Omni">
-                    ${merchant._shared ? `Được chia sẻ (${merchant._shared_owner || 'Team'})` : (merchant.shared_with ? `Chia sẻ (${merchant.shared_with.split(',').length})` : '+ Chia sẻ Team')}
-                  </button>
+                  ${getMerchantUrgentExpiryBadge(merchant)}
                 </div>
-                <p class="text-xs text-slate-500 mt-0.5">${merchant.industry} • <strong class="text-teal-700">${merchant.expected_gmv}</strong></p>
+                <p class="text-xs text-slate-500 mt-1" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;">
+                  <button type="button" onclick="editMerchantBrandName('${merchant.id}')" class="font-semibold text-indigo-700 hover:underline" title="Bấm để sửa Tên Thương Hiệu">Thương hiệu: ${merchant.brand_name || merchant.name}</button>
+                  <span aria-hidden="true">•</span>
+                  <button type="button" onclick="editMerchantTaxCode('${merchant.id}')" class="font-mono font-semibold text-slate-700 hover:text-teal-700 hover:underline" title="Bấm để cập nhật / copy MST">${merchant.tax_code ? `MST: ${merchant.tax_code}` : "+ Thêm MST"}</button>
+                  <span aria-hidden="true">•</span>
+                  <span>${merchant.industry}</span>
+                  <span aria-hidden="true">•</span>
+                  <strong class="text-teal-700">${merchant.expected_gmv}</strong>
+                </p>
               </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" onclick="openMerchantReportModal('${merchant.id}')" class="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs shrink-0" title="Xuất nhanh báo cáo tiến độ gửi Zalo / Email">
-                <i data-lucide="send" class="w-3.5 h-3.5 text-teal-600"></i>
-                <span class="hidden sm:inline">Báo cáo Zalo/Email</span>
-                <span class="sm:hidden">Báo cáo</span>
-              </button>
+            <div class="flex items-center gap-2 shrink-0 relative">
               <button onclick="openNewTaskModalForMerchant('${merchant.id}')" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs shrink-0">
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>Tạo Đầu Việc</span>
               </button>
+              <button type="button" onclick="toggleMerchantMoreMenu()" aria-label="Thêm tác vụ đối tác" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition shrink-0">•••</button>
+              <div id="merchant-more-menu-dropdown" class="hidden absolute right-0 top-11 z-30 w-56 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 text-xs">
+                <button type="button" onclick="openMerchantReportModal('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-teal-700">Báo cáo Zalo / Email</button>
+                <button type="button" onclick="editMerchantName('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Đổi tên đối tác</button>
+                <button type="button" onclick="editMerchantBrandName('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Tên thương hiệu (${merchant.brand_name || merchant.name})</button>
+                <button type="button" onclick="editMerchantTaxCode('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">${merchant.tax_code ? `Mã số thuế (${merchant.tax_code})` : '+ Thêm Mã số thuế'}</button>
+                <button type="button" onclick="editMerchantContractExpiry('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">${merchant.contract_expiry_date ? `Hạn HĐ (${merchant.contract_expiry_date})` : '+ Đặt hạn hợp đồng'}</button>
+                <button type="button" onclick="editMerchantCommercialSpec('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Thông số TKPY / ACQ</button>
+                <button type="button" onclick="editMerchantSharedWith('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Chia sẻ Team</button>
+                <div class="my-1 border-t border-slate-100"></div>
+                <button type="button" onclick="deleteMerchant('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 font-semibold text-rose-600">Xóa chuỗi đối tác</button>
+              </div>
             </div>
           </div>
-
-          <!-- Compact Commercial & Tech Spec Card -->
-          ${(() => {
-            const spec = merchant.commercial_spec || {};
-            const tkvh = getMerchantTkvhCode(merchant, merchantProjects);
-            const hs = computeMerchantHealthScore(merchant);
-            return `
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
-                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;">
-                  <span><strong class="text-slate-500">TKPY:</strong> <code class="font-mono font-bold text-teal-800">${tkvh}</code></span>
-                  <span><strong class="text-slate-500">ACQ:</strong> <strong class="text-slate-800">${spec.acqBank || 'Chưa gắn'}</strong></span>
-                  ${hs.upsellHint ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">${hs.upsellHint}</span>` : ''}
-                </div>
-                <button type="button" onclick="editMerchantCommercialSpec('${merchant.id}')" class="text-[11px] font-bold text-teal-700 hover:underline shrink-0 self-start sm:self-center">Sửa thông số</button>
-              </div>
-            `;
-          })()}
 
           <!-- Sub-Tabs nội bộ Chuỗi -->
           <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
@@ -925,3 +899,24 @@ Nhờ team hỗ trợ kiểm tra sớm giúp Bryan trong hôm nay để kịp ti
   if (typeof addNotificationLog === "function") addNotificationLog(`Đã mở liên hệ Zalo đối tác ${merchantName}: "${reason}"`);
   showToast("Đã mở Zalo & sao chép sẵn nội dung trao đổi!");
 }
+
+function toggleMerchantMoreMenu(forceState) {
+  const menu = document.getElementById("merchant-more-menu-dropdown");
+  if (!menu) return;
+  if (typeof forceState === "boolean") menu.classList.toggle("hidden", !forceState);
+  else menu.classList.toggle("hidden");
+}
+
+function getMerchantUrgentExpiryBadge(merchant) {
+  if (!merchant || !merchant.contract_expiry_date) return "";
+  const parts = merchant.contract_expiry_date.split("-");
+  if (parts.length !== 3) return "";
+  const exp = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysLeft = Math.round((exp - todayMid) / 86400000);
+  if (daysLeft > 30) return "";
+  const txt = daysLeft < 0 ? `Quá hạn HĐ ${Math.abs(daysLeft)}d` : (daysLeft === 0 ? "Hết hạn HĐ hôm nay" : `Hết hạn HĐ còn ${daysLeft}d`);
+  return `<button type="button" onclick="openMerchantReportModal('${merchant.id}', 'RENEWAL')" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition">${txt}</button>`;
+}
+

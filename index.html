@@ -1046,26 +1046,34 @@
 
       <!-- ================= SCREEN 8: ONBOARDING SOP ENGINE & KANBAN KÉO THẢ ================= -->
       <div id="view-ONBOARDING" class="hidden space-y-4 max-w-[1440px] mx-auto">
-        <!-- UNIFIED COMPACT HEADER (Gộp gọn tiêu đề + Thẩm Định Pre-B1 + Switcher + Progress + Filter) -->
+        <!-- UNIFIED MINIMALIST HEADER -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-          <!-- Hàng 1: Thanh Thẩm Định + Switcher Đối tác + Nút Thêm mới -->
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div class="flex items-center space-x-2 overflow-x-auto" id="onboarding-pills-bar">
+          <!-- Hàng 1: Chọn Đối Tác (Dropdown gọn) + Nút Thêm mới + Menu ••• -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2 min-w-0 flex-1" id="onboarding-pills-bar">
               <!-- Rendered dynamically -->
             </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <button id="btn-ob-mode-vetting" onclick="setOnboardingViewMode('VETTING')" class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 shrink-0">
-                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-                <span id="ob-vetting-tab-label">Thẩm Định Đối Tác</span>
-              </button>
+            <div class="flex items-center gap-2 shrink-0 relative">
               <button onclick="openNewOnboardingModal()" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 transition shadow-sm shrink-0">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                <span>+ Thêm Đối Tác / Triển Khai Mới</span>
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Thêm mới</span>
               </button>
+              <button type="button" id="btn-ob-more-menu" onclick="toggleObMoreMenu()" aria-label="Thêm tác vụ Triển khai mới" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition shrink-0">•••</button>
+              <div id="ob-more-menu-dropdown" class="hidden absolute right-0 top-10 z-30 w-56 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 text-xs">
+                <button type="button" id="btn-ob-mode-vetting" onclick="setOnboardingViewMode('VETTING'); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700 flex items-center justify-between">
+                  <span id="ob-vetting-tab-label">Thẩm Định Đối Tác</span>
+                </button>
+                <button type="button" onclick="toggleOnboardingPipelineTier1(); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Pipeline 4 Chặng</button>
+                <button type="button" onclick="toggleShowGraduatedOnboarding(); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Ẩn/Hiện đã bàn giao</button>
+                <button type="button" onclick="navigateTo('MCC'); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Gán / Tra cứu MCC</button>
+                <button type="button" onclick="if(activeOnboardingId) openGraduateModal(activeOnboardingId); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-teal-700">Đẩy sang Dự Án Chuỗi →</button>
+                <div class="my-1 border-t border-slate-100"></div>
+                <button type="button" onclick="if(activeOnboardingId) deleteOnboardingMerchant(activeOnboardingId); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 font-semibold text-rose-600">Xóa quy trình này</button>
+              </div>
             </div>
           </div>
 
-          <!-- Hàng 2: Chi tiết tiến độ & Bộ lọc nhanh -->
+          <!-- Hàng 2: Tên đối tác + Tiến độ + Copy nhanh + Lọc -->
           <div id="onboarding-active-header">
             <!-- Rendered dynamically -->
           </div>
@@ -2229,6 +2237,6 @@
   </nav>
 
   <!-- ================= 4. CORE JAVASCRIPT ENGINE (BUNDLED FOR FAST LOAD) ================= -->
-  <script defer src="js/bportal.bundle.js?v=3.12.4"></script>
+  <script defer src="js/bportal.bundle.js?v=3.12.7"></script>
 </body>
 </html>

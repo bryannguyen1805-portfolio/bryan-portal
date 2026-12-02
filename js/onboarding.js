@@ -546,6 +546,16 @@ function copyOnboardingTaxCode(taxCode) {
   showToast(`✓ Đã copy MST: ${taxCode}`);
 }
 
+function toggleObMoreMenu(forceState) {
+  const menu = document.getElementById("ob-more-menu-dropdown");
+  if (!menu) return;
+  if (typeof forceState === "boolean") {
+    menu.classList.toggle("hidden", !forceState);
+  } else {
+    menu.classList.toggle("hidden");
+  }
+}
+
 function renderOnboardingView() {
   saveOnboardingStorage();
 
@@ -557,49 +567,25 @@ function renderOnboardingView() {
     activeOnboardingId = visibleList[0]?.id || "";
   }
 
-  // 1. Render Pills
+  // 1. Render Clean Dropdown Switcher (no ugly horizontal scrollbar)
   const pillsBar = document.getElementById("onboarding-pills-bar");
   if (pillsBar) {
-    const pillsHtml = visibleList.map(ob => {
-      const isActive = ob.id === activeOnboardingId;
-      const doneCnt = ob.tasks.filter(t => t.status === "DONE").length;
-      const pct = Math.round((doneCnt / ob.total_steps) * 100);
-      const slaEval = typeof evaluateOnboardingSla === "function" ? evaluateOnboardingSla(ob) : { dotColor: "green", dotLabel: "Đúng tiến độ" };
-      const dotCls = slaEval.dotColor === "red" ? "bg-rose-500" : (slaEval.dotColor === "amber" ? "bg-amber-400" : "bg-emerald-500");
-      return `
-        <button onclick="selectOnboardingMerchant('${ob.id}')" title="${slaEval.dotLabel}" class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 shrink-0 ${
-          isActive ? 'bg-teal-700 text-white shadow-sm' : (ob.graduated ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')
-        }">
-          <span class="w-2 h-2 rounded-full ${ob.graduated ? 'bg-emerald-500' : dotCls} shrink-0"></span>
-          <span>${ob.merchant_name}</span>
-          <span class="px-1.5 py-0.2 rounded text-[10px] ${isActive ? 'bg-teal-800 text-teal-100' : 'bg-slate-200 text-slate-600'}">${ob.graduated ? 'Đã bàn giao' : pct + '%'}</span>
-        </button>
+    if (visibleList.length === 0) {
+      pillsBar.innerHTML = `<span class="text-xs font-semibold text-slate-400">Chưa có hồ sơ triển khai nào.</span>`;
+    } else {
+      const optionsHtml = visibleList.map(ob => {
+        const doneCnt = ob.tasks.filter(t => t.status === "DONE").length;
+        const pct = Math.round((doneCnt / ob.total_steps) * 100);
+        const tag = ob.graduated ? "Đã bàn giao" : `${pct}%`;
+        return `<option value="${ob.id}" ${ob.id === activeOnboardingId ? "selected" : ""}>${ob.merchant_name} (${tag})</option>`;
+      }).join("");
+      pillsBar.innerHTML = `
+        <select aria-label="Chọn hồ sơ đối tác triển khai" onchange="selectOnboardingMerchant(this.value)" class="w-full sm:max-w-md px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-teal-500">
+          ${optionsHtml}
+        </select>
+        ${onboardingViewMode === "VETTING" ? `<button type="button" onclick="setOnboardingViewMode('SOP')" class="px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold shrink-0">← Quay lại Triển khai</button>` : ""}
       `;
-    }).join('');
-
-    const toggleGraduatedBtn = graduatedList.length > 0 ? `
-      <button onclick="toggleShowGraduatedOnboarding()" class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shrink-0 border ${
-        showGraduatedOnboarding
-          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-          : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-800'
-      }" title="Ẩn/hiện các chuỗi đã hoàn tất Go-Live & Bàn giao">
-        <i data-lucide="archive" class="w-3.5 h-3.5"></i>
-        <span>${showGraduatedOnboarding ? 'Ẩn chuỗi đã bàn giao' : `Đã bàn giao (${graduatedList.length})`}</span>
-      </button>
-    ` : '';
-
-    const togglePipelineBtn = activeList.length > 0 ? `
-      <button onclick="toggleOnboardingPipelineTier1()" class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shrink-0 border ${
-        showOnboardingPipelineTier1
-          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-          : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700'
-      }" title="Xem tổng quan tất cả đối tác trên 4 chặng (Pipedrive)">
-        <i data-lucide="columns" class="w-3.5 h-3.5"></i>
-        <span>Pipeline 4 Chặng</span>
-      </button>
-    ` : '';
-
-    pillsBar.innerHTML = pillsHtml + togglePipelineBtn + toggleGraduatedBtn;
+    }
   }
 
   const activeOb = visibleList.find(o => o.id === activeOnboardingId);
@@ -662,65 +648,47 @@ function renderOnboardingView() {
   const nextActionId = pendingTasksSorted[0]?.id || null;
 
   if (headerEl) {
+    const slaColor = activeOb.sla_paused ? "bg-slate-400" : (pendingCount === 0 ? "bg-emerald-500" : "bg-teal-500");
     headerEl.innerHTML = `
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <!-- Left: Title & Channel & Progress -->
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center flex-wrap gap-2">
-            <h3 class="text-sm font-black text-slate-900">${activeOb.merchant_name}</h3>
-            ${activeOb.tax_code ? `<button type="button" onclick="copyOnboardingTaxCode('${activeOb.tax_code}')" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Bấm để copy Mã Số Thuế">MST: ${activeOb.tax_code}</button>` : ''}
-            ${activeOb.mcc_code ? `<button type="button" onclick="navigateTo('MCC')" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition" title="${activeOb.mcc_name || 'Mã MCC'}">MCC: ${activeOb.mcc_code}</button>` : `<button type="button" onclick="navigateTo('MCC')" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-50 hover:bg-teal-50 text-slate-500 hover:text-teal-700 border border-dashed border-slate-300 transition">+ Gán MCC</button>`}
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">${chInfo}</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200" title="Giai đoạn tự động tính theo Attio Rollup">${stageLabel}</span>
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Left: Clean Partner Name + 1-line summary -->
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-base font-black text-slate-900 truncate">${activeOb.merchant_name}</h3>
+            <span class="w-2 h-2 rounded-full ${slaColor} shrink-0"></span>
           </div>
-
-          <div class="flex items-center space-x-2 bg-slate-50 px-3 py-1 rounded-xl border border-slate-200">
-            <span class="text-[11px] font-bold text-slate-600">Tiến độ: <strong class="text-teal-700">${completedCount}/${activeOb.total_steps}</strong></span>
-            <div class="w-28 bg-slate-200 rounded-full h-2">
-              <div class="bg-gradient-to-r from-teal-600 to-emerald-500 h-2 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
-            </div>
-            <span class="text-xs font-black text-teal-700">${progressPct}%</span>
-          </div>
+          <p class="text-xs text-slate-500 mt-0.5" style="display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;">
+            ${activeOb.brand_name ? `<span class="font-semibold text-indigo-700">Thương hiệu: ${activeOb.brand_name}</span><span aria-hidden="true">•</span>` : ""}
+            ${activeOb.tax_code ? `<button type="button" onclick="copyOnboardingTaxCode('${activeOb.tax_code}')" class="font-mono font-semibold text-slate-700 hover:text-teal-700 hover:underline" title="Bấm để copy MST">MST: ${activeOb.tax_code}</button><span aria-hidden="true">•</span>` : ""}
+            <span>Tiến độ <strong class="text-teal-700">${completedCount}/${activeOb.total_steps}</strong> (${progressPct}%)</span>
+            <span aria-hidden="true">•</span>
+            <span>${chInfo}</span>
+          </p>
         </div>
 
-        <!-- Right: Copy Pad + Graduation Button + Quick Filter Pills + Delete -->
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="openOnboardingCopyDrawer('${activeOb.id}')" class="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-[11px] font-bold flex items-center space-x-1 transition" title="Mở bảng Copy nhanh 1 chạm & Mã TKVH">
+        <!-- Right: Copy Pad + Clean Filter -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="openOnboardingCopyDrawer('${activeOb.id}')" class="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition" title="Xem MST, MCC, Mã TKVH & Copy nhanh 1 chạm">
             <i data-lucide="copy" class="w-3.5 h-3.5 text-teal-600"></i>
-            <span>Hồ sơ Copy nhanh</span>
+            <span>Hồ sơ &amp; Copy nhanh</span>
           </button>
           ${activeOb.graduated ? `
-            <button onclick="selectMerchant('${activeOb.linked_merchant_id}'); navigateTo('PROJECTS');" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-[11px] font-bold flex items-center space-x-1 transition">
-              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
-              <span>Đã Bàn Giao • Mở Workspace →</span>
+            <button onclick="selectMerchant('${activeOb.linked_merchant_id}'); navigateTo('PROJECTS');" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition">
+              Đã bàn giao →
             </button>
           ` : progressPct === 100 ? `
-            <button onclick="openGraduateModal('${activeOb.id}')" class="px-3.5 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-[11px] font-black flex items-center space-x-1.5 shadow-md shadow-emerald-500/30 animate-pulse transition">
-              <i data-lucide="rocket" class="w-3.5 h-3.5"></i>
-              <span>Đạt 100% • Bàn Giao Sang Dự Án Chuỗi →</span>
+            <button onclick="openGraduateModal('${activeOb.id}')" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+              Bàn Giao Sang Dự Án →
             </button>
-          ` : `
-            <button onclick="openGraduateModal('${activeOb.id}')" class="px-2.5 py-1.5 bg-slate-50 hover:bg-teal-50 text-slate-600 hover:text-teal-800 border border-slate-200 rounded-xl text-[11px] font-semibold flex items-center space-x-1 transition" title="Đẩy đối tác sang Dự Án Chuỗi Đối Tác">
-              <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>
-              <span>Đẩy Sang Dự Án Chuỗi</span>
-            </button>
-          `}
-
+          ` : ""}
           <div class="bg-slate-100 p-0.5 rounded-xl border border-slate-200 flex items-center text-[11px] font-bold">
+            <button onclick="setOnboardingFilter('PENDING')" class="px-2.5 py-1 rounded-lg transition ${onboardingFilter === 'PENDING' ? 'bg-white text-teal-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">
+              Cần làm (${pendingCount})
+            </button>
             <button onclick="setOnboardingFilter('ALL')" class="px-2.5 py-1 rounded-lg transition ${onboardingFilter === 'ALL' ? 'bg-white text-teal-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">
               Tất cả (${activeOb.total_steps})
             </button>
-            <button onclick="setOnboardingFilter('PENDING')" class="px-2.5 py-1 rounded-lg transition ${onboardingFilter === 'PENDING' ? 'bg-white text-amber-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">
-              Chưa xong (${pendingCount})
-            </button>
-            <button onclick="setOnboardingFilter('DONE')" class="px-2.5 py-1 rounded-lg transition ${onboardingFilter === 'DONE' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">
-              Đã xong (${completedCount})
-            </button>
           </div>
-
-          <button onclick="deleteOnboardingMerchant('${activeOb.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg border border-slate-200 hover:bg-rose-50 transition" title="Xóa quy trình này">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          </button>
         </div>
       </div>
     `;
