@@ -32,7 +32,7 @@ function findLocalOmniUser(email) {
 }
 
 function getCurrentUserEmail() {
-  return (localStorage.getItem(AUTH_EMAIL_KEY) || "tri.nguyen2@vietunion.com.vn").trim().toLowerCase();
+  return (localStorage.getItem(AUTH_EMAIL_KEY) || "").trim().toLowerCase();
 }
 
 function getCurrentUserPin() {
@@ -135,7 +135,7 @@ function ensureForgotPinModal() {
         <form id="forgot-step-1-form" onsubmit="handleSendResetOtp(event)" class="space-y-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Email tài khoản *</label>
-            <input id="forgot-email-input" type="email" required placeholder="vd: tri.nguyen2@vietunion.com.vn" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-teal-600" />
+            <input id="forgot-email-input" type="email" required placeholder="vd: user@company.com" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-teal-600" />
           </div>
           <div class="flex justify-end gap-2 pt-1">
             <button type="button" onclick="closeForgotPinModal()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-600">Hủy</button>
@@ -440,7 +440,7 @@ async function handleAuthLoginSubmit(e) {
     localStorage.removeItem(AUTH_REMEMBER_KEY);
   }
 
-  // Đồng bộ lại local whitelist với PIN vừa xác thực thành công từ Server (tránh PIN mặc định 180526 đá văng khi reload)
+  // Đồng bộ lại local whitelist với PIN vừa xác thực thành công từ Server (tránh PIN mặc định cũ đá văng khi reload)
   const localUsers = getLocalOmniUsers();
   const uIdx = localUsers.findIndex(u => u.email.toLowerCase() === authenticatedUser.email.toLowerCase());
   const syncedUser = {
@@ -564,15 +564,15 @@ function ensureAdminUsersModal() {
         <form onsubmit="handleAdminProvisionUser(event)" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
           <div class="sm:col-span-4">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Email nhân sự *</label>
-            <input id="admin-add-email" type="email" required placeholder="nhanvien@vietunion.com.vn" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
+            <input id="admin-add-email" type="email" required placeholder="nhanvien@company.com" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
           </div>
           <div class="sm:col-span-3">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Họ tên *</label>
             <input id="admin-add-name" type="text" required placeholder="VD: Minh Anh" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
           </div>
           <div class="sm:col-span-3">
-            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mã PIN khởi tạo *</label>
-            <input id="admin-add-pin" type="text" required minlength="4" value="123456" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl font-mono outline-none" />
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mã PIN khởi tạo</label>
+            <input id="admin-add-pin" type="text" minlength="4" placeholder="Để trống = tự sinh 6 số" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl font-mono outline-none" />
           </div>
           <div class="sm:col-span-2">
             <button type="submit" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold">+ Cấp TK</button>
@@ -674,8 +674,11 @@ function handleAdminProvisionUser(e) {
   e.preventDefault();
   const email = document.getElementById("admin-add-email").value.trim().toLowerCase();
   const name = document.getElementById("admin-add-name").value.trim();
-  const pin = document.getElementById("admin-add-pin").value.trim();
-  if (!email || !name || !pin) return;
+  let pin = document.getElementById("admin-add-pin").value.trim();
+  if (!email || !name) return;
+  if (!pin) {
+    pin = String(Math.floor(100000 + Math.random() * 900000));
+  }
 
   const users = getLocalOmniUsers();
   const idx = users.findIndex(u => u.email.toLowerCase() === email);
@@ -690,6 +693,7 @@ function handleAdminProvisionUser(e) {
 
   document.getElementById("admin-add-email").value = "";
   document.getElementById("admin-add-name").value = "";
+  document.getElementById("admin-add-pin").value = "";
   renderAdminUsersList();
   showToast(`✓ Đã cấp tài khoản & gửi Email bàn giao tới ${email} (PIN: ${pin})!`);
 }

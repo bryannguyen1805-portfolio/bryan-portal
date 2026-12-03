@@ -115,27 +115,12 @@ function generateSopTasks(channelKey, doneUntilStep = 0) {
 }
 
 // Load cô lập theo email người dùng hiện tại (Local Preview dùng kho riêng biệt)
-const _obEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
+const _obEmail = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
 const _isLocalPreviewOb = typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW;
 const _obUserRaw = localStorage.getItem(_isLocalPreviewOb ? `bryan_onboarding_preview_list_${_obEmail}` : `bryan_onboarding_list_${_obEmail}`);
-const _isBryanOb = _obEmail === "tri.nguyen2@vietunion.com.vn" || _obEmail === "quantritc1805@gmail.com";
+const _isBryanOb = localStorage.getItem("bryan_portal_legacy_migration") === "1";
 const _isDemoOb = typeof isDemoUser === "function" && isDemoUser(_obEmail);
-let onboardingList = JSON.parse(_obUserRaw || (!_isLocalPreviewOb && _isBryanOb ? localStorage.getItem("bryan_onboarding_list") : null) || "null") || (_isDemoOb && typeof buildDemoOnboardingList === "function" ? buildDemoOnboardingList() : (_isBryanOb ? [
-  {
-    id: "ob-gs25",
-    merchant_name: "GS25 Vietnam",
-    channel: "POS_PGW",
-    total_steps: 18,
-    tasks: generateSopTasks("POS_PGW", 4)
-  },
-  {
-    id: "ob-katinat",
-    merchant_name: "Katinat Saigon Kafe",
-    channel: "POS_PAYLINK",
-    total_steps: 18,
-    tasks: generateSopTasks("POS_PAYLINK", 2)
-  }
-] : []));
+let onboardingList = JSON.parse(_obUserRaw || (!_isLocalPreviewOb && _isBryanOb ? localStorage.getItem("bryan_onboarding_list") : null) || "null") || (_isDemoOb && typeof buildDemoOnboardingList === "function" ? buildDemoOnboardingList() : []);
 
 let showGraduatedOnboarding = false;
 let showOnboardingPipelineTier1 = false;
@@ -164,7 +149,7 @@ function toggleShowGraduatedOnboarding() {
 }
 
 function getOnboardingStorageKey() {
-  const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
+  const email = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
   return (typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW)
     ? `bryan_onboarding_preview_list_${email}`
     : `bryan_onboarding_list_${email}`;

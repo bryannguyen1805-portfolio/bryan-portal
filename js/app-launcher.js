@@ -1,16 +1,8 @@
 // -------------------------------------------------------------
 // COMPANY APP LAUNCHER (9-DOT SWITCHER + PERSONAL PINS & LINKS)
 // -------------------------------------------------------------
+// Chỉ giữ các cổng công khai; liên kết/đường dẫn nội bộ do từng người dùng tự cấu hình trong localStorage
 const DEFAULT_COMPANY_APPS = [
-  {
-    id: "app-merchant-care",
-    name: "Merchant Care",
-    desc: "Quản lý & hỗ trợ đối tác",
-    url: "https://merchant.vietunion.com.vn:6006/merchant-care",
-    group: "Vận hành & Đối tác",
-    icon: "store",
-    keywords: "merchant care doi tac mc"
-  },
   {
     id: "app-payoo-portal",
     name: "Payoo Portal",
@@ -19,33 +11,6 @@ const DEFAULT_COMPANY_APPS = [
     group: "Vận hành & Đối tác",
     icon: "globe",
     keywords: "portal payoo giao dich"
-  },
-  {
-    id: "app-pm",
-    name: "PM (Project)",
-    desc: "Theo dõi tiến độ dự án",
-    url: "https://pm.vietunion.com.vn:9091/?controller=AuthController&action=login",
-    group: "Dự án & Công việc",
-    icon: "kanban",
-    keywords: "pm project du an task tien do"
-  },
-  {
-    id: "app-wiki",
-    name: "Wiki (XWiki)",
-    desc: "Tài liệu & quy trình SOP",
-    url: "https://wiki.vietunion.com.vn:9093/xwiki/bin/view/Main/",
-    group: "Nội bộ & Tài liệu",
-    icon: "book-open",
-    keywords: "wiki xwiki tai lieu sop quy trinh"
-  },
-  {
-    id: "app-hrm",
-    name: "HRM",
-    desc: "Chấm công, nghỉ phép, lương",
-    url: "https://hrm.vietunion.com.vn/web/index.php/auth/login",
-    group: "Nội bộ & Tài liệu",
-    icon: "users",
-    keywords: "hrm nhan su cham cong nghi phep luong"
   }
 ];
 
@@ -82,8 +47,57 @@ function saveCustomCompanyApps(list) {
   localStorage.setItem(`bportal_custom_apps_${getAppLauncherStorageSuffix()}`, JSON.stringify(list));
 }
 
+function getCloudCompanyApps() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return [];
+  try {
+    const raw = localStorage.getItem(`bportal_cloud_apps_${getAppLauncherStorageSuffix()}`);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function getCloudLocalPaths() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return [];
+  try {
+    const raw = localStorage.getItem(`bportal_cloud_paths_${getAppLauncherStorageSuffix()}`);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function syncCompanyAppLauncherFromCloud(cfg) {
+  if (!cfg || (typeof isDemoUser === "function" && isDemoUser())) return;
+  const suffix = getAppLauncherStorageSuffix();
+  if (!suffix || suffix === "default") return;
+  if (Array.isArray(cfg.apps)) {
+    localStorage.setItem(`bportal_cloud_apps_${suffix}`, JSON.stringify(cfg.apps));
+  }
+  if (Array.isArray(cfg.local_paths)) {
+    localStorage.setItem(`bportal_cloud_paths_${suffix}`, JSON.stringify(cfg.local_paths));
+  }
+  if (typeof renderAppLauncherList === "function") renderAppLauncherList();
+  if (typeof renderLocalPathsList === "function") renderLocalPathsList();
+}
+
+function mergeLauncherItemsById(...lists) {
+  const seen = new Set();
+  const out = [];
+  lists.forEach(arr => {
+    (arr || []).forEach(item => {
+      if (!item || !item.id || seen.has(item.id)) return;
+      seen.add(item.id);
+      out.push(item);
+    });
+  });
+  return out;
+}
+
 function getAllCompanyPortalApps() {
-  return [...DEFAULT_COMPANY_APPS, ...getCustomCompanyApps()];
+  return mergeLauncherItemsById(DEFAULT_COMPANY_APPS, getCloudCompanyApps(), getCustomCompanyApps());
 }
 
 function togglePinCompanyApp(appId, event) {
@@ -155,59 +169,9 @@ function handleSaveCustomCompanyApp(e) {
 }
 
 // -------------------------------------------------------------
-// LOCAL / NETWORK PATHS DIRECTORY (Ổ M:, I:)
+// LOCAL / NETWORK PATHS DIRECTORY (Cấu hình cá nhân trong localStorage)
 // -------------------------------------------------------------
-const DEFAULT_LOCAL_PATHS = [
-  {
-    id: "lp-sales-op-front",
-    name: "Bộ HĐ PA cơ bản (gửi ĐT review)",
-    path: "M:\\SALES OP-FRONT",
-    group: "Hợp đồng & BM",
-    note: "Bộ Hợp Đồng PA cơ bản gửi Đối tác review",
-    keywords: "bo hd hop dong pa co ban sales op front review"
-  },
-  {
-    id: "lp-asm-bm",
-    name: "Kho Biểu mẫu (các BM)",
-    path: "I:\\General Division\\Account System Management",
-    group: "Hợp đồng & BM",
-    note: "Các file BM01, BM01.01, BM03...",
-    keywords: "bm bieu mau bm01 bm03 asm account system management"
-  },
-  {
-    id: "lp-tra-gop-phi",
-    name: "Phí trả góp đầu ra đang áp dụng",
-    path: "M:\\Sản phẩm dịch vụ\\Trả góp\\Phí\\23. 03112026-ĐX-VU\\Tra gop_Phi dau ra_ap dung.xlsx",
-    group: "Sản phẩm & Phí",
-    note: "File Excel biểu phí trả góp đầu ra",
-    keywords: "tra gop phi dau ra ap dung excel xlsx"
-  },
-  {
-    id: "lp-qos-inactive",
-    name: "DS thiết bị không phát sinh GD",
-    path: "M:\\Report\\QoS",
-    group: "Báo cáo (Report)",
-    note: "File danh sách thiết bị không phát sinh giao dịch",
-    password: "PayooPOS",
-    keywords: "qos thiet bi khong phat sinh giao dich report pass"
-  },
-  {
-    id: "lp-omni-datalist-2026",
-    name: "Omni Datalist 2026",
-    path: "M:\\Report\\Sale_Performance\\2026\\Omni Datalist 2026",
-    group: "Báo cáo (Report)",
-    note: "Sale Performance 2026",
-    keywords: "omni datalist 2026 sale performance report"
-  },
-  {
-    id: "lp-du-an",
-    name: "Thư mục Dự Án gốc",
-    path: "M:\\Dự Án",
-    group: "Dự án",
-    note: "Kho thư mục dự án tổng",
-    keywords: "du an folder goc"
-  }
-];
+const DEFAULT_LOCAL_PATHS = [];
 
 let appLauncherTab = "APPS"; // APPS | PATHS
 
@@ -240,7 +204,7 @@ function savePinnedPathIds(ids) {
 }
 
 function getAllLocalPaths() {
-  return [...DEFAULT_LOCAL_PATHS, ...getCustomLocalPaths()];
+  return mergeLauncherItemsById(DEFAULT_LOCAL_PATHS, getCloudLocalPaths(), getCustomLocalPaths());
 }
 
 function copyLocalPathValue(encodedPath, label) {

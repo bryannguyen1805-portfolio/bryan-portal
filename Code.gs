@@ -4,7 +4,10 @@
  */
 
 const SPREADSHEET_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
-const ALERT_RECIPIENTS = "quantritc1805@gmail.com,tri.nguyen2@vietunion.com.vn";
+function getAlertRecipients_() {
+  return PropertiesService.getScriptProperties().getProperty("ALERT_RECIPIENTS") || "";
+}
+const ALERT_RECIPIENTS = getAlertRecipients_();
 
 function getSheetRowsAsObjects(ss, sheetName) {
   const sheet = ss.getSheetByName(sheetName);
@@ -238,7 +241,10 @@ function runDailyUserPurge() {
  */
 function isCalendarOwnerEmail(email) {
   const e = String(email || "").trim().toLowerCase();
-  if (e === "tri.nguyen2@vietunion.com.vn" || e === "quantritc1805@gmail.com") return true;
+  if (!e) return false;
+  const configured = String(PropertiesService.getScriptProperties().getProperty("CALENDAR_OWNER_EMAILS") || "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (configured.includes(e)) return true;
   try {
     const active = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
     return active && active === e;
@@ -451,7 +457,7 @@ function sendBportalAccountHandoverEmail(targetUser, adminEmail) {
     const toEmail = String(targetUser.email || "").trim().toLowerCase();
     if (!toEmail) return false;
     const displayName = targetUser.name || toEmail;
-    const pin = String(targetUser.pin || "123456");
+    const pin = String(targetUser.pin || Math.floor(100000 + Math.random() * 900000));
     const role = String(targetUser.role || "USER").toUpperCase();
     const portalUrl = "https://bryanportal.io.vn/";
     const subject = `(BPortal) Bàn giao tài khoản truy cập hệ thống — ${displayName}`;
@@ -502,7 +508,7 @@ function sendBportalAccountHandoverEmail(targetUser, adminEmail) {
         <p style="margin-top:6px;">
           <strong>BRYAN NGUYEN</strong><br/>
           <span style="color:#0f766e;">Business Development Executive | Omni Channel Payment Solution</span><br/>
-          Email: ${adminEmail || "tri.nguyen2@vietunion.com.vn"}
+          Email: ${adminEmail || Session.getActiveUser().getEmail() || "admin@bryanportal.io.vn"}
         </p>
       </div>
     `;
@@ -522,7 +528,7 @@ function sendBportalAccountHandoverEmail(targetUser, adminEmail) {
       `Bước 3: Nhấn biểu tượng Chìa khóa ở thanh bên trái để đổi sang Mã PIN bảo mật cá nhân.`,
       ``,
       `Best Regards,`,
-      `Bryan Nguyen (${adminEmail || "tri.nguyen2@vietunion.com.vn"})`
+      `Bryan Nguyen (${adminEmail || Session.getActiveUser().getEmail() || "admin@bryanportal.io.vn"})`
     ].join("\n");
 
     const mailOpts = { to: toEmail, name: "Hệ Thống Quản Lý BPortal", subject: subject, body: plainBody, htmlBody: htmlBody };
@@ -776,6 +782,7 @@ function doGet(e) {
         return ob;
       }),
       mcc_master: getSheetRowsAsObjects(ss, "MCC_Master"),
+      app_launcher: getCompanyAppLauncherConfig_(ss),
       timestamp: new Date().toISOString()
     };
 
@@ -783,6 +790,54 @@ function doGet(e) {
   } catch (err) {
     return resJSON({ success: false, error: err.toString() });
   }
+}
+
+/**
+ * Trả về cấu hình App Launcher & Đường dẫn nội bộ cho user đã xác thực (không lộ trên repo GitHub Public).
+ * Ưu tiên đọc từ sheet "AppConfig" (nếu có), sau đó đến Script Property "COMPANY_APP_LAUNCHER_JSON".
+ */
+function getCompanyAppLauncherConfig_(ss) {
+  const result = { apps: [], local_paths: [] };
+  try {
+    const rows = getSheetRowsAsObjects(ss, "AppConfig");
+    if (rows && rows.length > 0) {
+      rows.forEach((r, idx) => {
+        const kind = String(r.type || "").trim().toUpperCase();
+        const item = {
+          id: String(r.id || `cfg-${idx}`),
+          name: String(r.name || "").trim(),
+          group: String(r.group || "").trim(),
+          keywords: String(r.keywords || r.name || "").toLowerCase()
+        };
+        if (!item.name) return;
+        if (kind === "APP") {
+          result.apps.push({
+            ...item,
+            desc: String(r.desc || "").trim(),
+            url: String(r.url_or_path || "").trim(),
+            icon: String(r.icon || "globe").trim()
+          });
+        } else if (kind === "PATH") {
+          result.local_paths.push({
+            ...item,
+            path: String(r.url_or_path || "").trim(),
+            note: String(r.note || r.desc || "").trim()
+          });
+        }
+      });
+      return result;
+    }
+  } catch (err) {}
+
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty("COMPANY_APP_LAUNCHER_JSON");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.apps)) result.apps = parsed.apps;
+      if (Array.isArray(parsed.local_paths)) result.local_paths = parsed.local_paths;
+    }
+  } catch (err) {}
+  return result;
 }
 
 /**
@@ -870,7 +925,7 @@ function doPost(e) {
         email: tEmail,
         name: target.name || existing.name || "Nhân sự Omni",
         role: target.role || existing.role || "USER",
-        pin: String(target.pin || existing.pin || "123456"),
+        pin: String(target.pin || existing.pin || Math.floor(100000 + Math.random() * 900000)),
         active: target.active === false || String(target.active).toUpperCase() === "FALSE" ? "FALSE" : "TRUE",
         deleted_at: target.deleted_at !== undefined ? target.deleted_at : (existing.deleted_at || ""),
         purge_after: target.purge_after !== undefined ? target.purge_after : (existing.purge_after || ""),
@@ -1247,7 +1302,8 @@ function resJSON(data) {
 
 function sendDailyDigestEmail() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  const bryanEmail = "tri.nguyen2@vietunion.com.vn";
+  const bryanEmail = PropertiesService.getScriptProperties().getProperty("DIGEST_OWNER_EMAIL") || Session.getActiveUser().getEmail() || "";
+  if (!bryanEmail) return;
   const todayStr = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd");
   const todayDisplay = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "dd/MM/yyyy");
   const todayMs = new Date(todayStr + "T00:00:00").getTime();
@@ -1308,15 +1364,16 @@ function setupDailyEmailTrigger() {
 
 function initSampleSheets() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  const owner = "tri.nguyen2@vietunion.com.vn";
+  const props = PropertiesService.getScriptProperties();
+  const owner = props.getProperty("ADMIN_EMAIL") || Session.getActiveUser().getEmail() || "admin@bryanportal.io.vn";
+  const initialAdminPin = props.getProperty("ADMIN_INITIAL_PIN") || String(Math.floor(100000 + Math.random() * 900000));
   const nowIso = new Date().toISOString();
 
   // Sheet Users: chỉ khởi tạo nếu chưa có (tránh ghi đè user/PIN đã tạo)
   const existingUsers = getSheetRowsAsObjects(ss, "Users");
   if (existingUsers.length === 0) {
     writeUsersSheetRows(ss, [
-      { email: "tri.nguyen2@vietunion.com.vn", name: "Bryan Nguyen", role: "ADMIN", pin: "180526", active: "TRUE", deleted_at: "", purge_after: "", updated_at: nowIso },
-      { email: "quantritc1805@gmail.com", name: "Bryan Nguyen", role: "ADMIN", pin: "180526", active: "TRUE", deleted_at: "", purge_after: "", updated_at: nowIso }
+      { email: owner, name: "Bryan Nguyen", role: "ADMIN", pin: initialAdminPin, active: "TRUE", deleted_at: "", purge_after: "", updated_at: nowIso }
     ]);
   }
 
@@ -1680,8 +1737,8 @@ function checkAndSendUpcomingFcmPush() {
   }
 }
 
-const DEFAULT_EXTERNAL_LEADS_SHEET_ID = "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y";
-const DEFAULT_EXTERNAL_LEADS_GID = "1276224044";
+const DEFAULT_EXTERNAL_LEADS_SHEET_ID = PropertiesService.getScriptProperties().getProperty("EXTERNAL_LEADS_SHEET_ID") || "";
+const DEFAULT_EXTERNAL_LEADS_GID = PropertiesService.getScriptProperties().getProperty("EXTERNAL_LEADS_GID") || "";
 
 function openExternalLeadSheet_(sheetId, gid) {
   try {

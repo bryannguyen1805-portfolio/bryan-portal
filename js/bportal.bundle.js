@@ -34,7 +34,7 @@ function findLocalOmniUser(email) {
 }
 
 function getCurrentUserEmail() {
-  return (localStorage.getItem(AUTH_EMAIL_KEY) || "tri.nguyen2@vietunion.com.vn").trim().toLowerCase();
+  return (localStorage.getItem(AUTH_EMAIL_KEY) || "").trim().toLowerCase();
 }
 
 function getCurrentUserPin() {
@@ -137,7 +137,7 @@ function ensureForgotPinModal() {
         <form id="forgot-step-1-form" onsubmit="handleSendResetOtp(event)" class="space-y-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Email tài khoản *</label>
-            <input id="forgot-email-input" type="email" required placeholder="vd: tri.nguyen2@vietunion.com.vn" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-teal-600" />
+            <input id="forgot-email-input" type="email" required placeholder="vd: user@company.com" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-teal-600" />
           </div>
           <div class="flex justify-end gap-2 pt-1">
             <button type="button" onclick="closeForgotPinModal()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-600">Hủy</button>
@@ -442,7 +442,7 @@ async function handleAuthLoginSubmit(e) {
     localStorage.removeItem(AUTH_REMEMBER_KEY);
   }
 
-  // Đồng bộ lại local whitelist với PIN vừa xác thực thành công từ Server (tránh PIN mặc định 180526 đá văng khi reload)
+  // Đồng bộ lại local whitelist với PIN vừa xác thực thành công từ Server (tránh PIN mặc định cũ đá văng khi reload)
   const localUsers = getLocalOmniUsers();
   const uIdx = localUsers.findIndex(u => u.email.toLowerCase() === authenticatedUser.email.toLowerCase());
   const syncedUser = {
@@ -566,15 +566,15 @@ function ensureAdminUsersModal() {
         <form onsubmit="handleAdminProvisionUser(event)" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
           <div class="sm:col-span-4">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Email nhân sự *</label>
-            <input id="admin-add-email" type="email" required placeholder="nhanvien@vietunion.com.vn" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
+            <input id="admin-add-email" type="email" required placeholder="nhanvien@company.com" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
           </div>
           <div class="sm:col-span-3">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Họ tên *</label>
             <input id="admin-add-name" type="text" required placeholder="VD: Minh Anh" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
           </div>
           <div class="sm:col-span-3">
-            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mã PIN khởi tạo *</label>
-            <input id="admin-add-pin" type="text" required minlength="4" value="123456" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl font-mono outline-none" />
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">Mã PIN khởi tạo</label>
+            <input id="admin-add-pin" type="text" minlength="4" placeholder="Để trống = tự sinh 6 số" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl font-mono outline-none" />
           </div>
           <div class="sm:col-span-2">
             <button type="submit" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold">+ Cấp TK</button>
@@ -676,8 +676,11 @@ function handleAdminProvisionUser(e) {
   e.preventDefault();
   const email = document.getElementById("admin-add-email").value.trim().toLowerCase();
   const name = document.getElementById("admin-add-name").value.trim();
-  const pin = document.getElementById("admin-add-pin").value.trim();
-  if (!email || !name || !pin) return;
+  let pin = document.getElementById("admin-add-pin").value.trim();
+  if (!email || !name) return;
+  if (!pin) {
+    pin = String(Math.floor(100000 + Math.random() * 900000));
+  }
 
   const users = getLocalOmniUsers();
   const idx = users.findIndex(u => u.email.toLowerCase() === email);
@@ -692,6 +695,7 @@ function handleAdminProvisionUser(e) {
 
   document.getElementById("admin-add-email").value = "";
   document.getElementById("admin-add-name").value = "";
+  document.getElementById("admin-add-pin").value = "";
   renderAdminUsersList();
   showToast(`✓ Đã cấp tài khoản & gửi Email bàn giao tới ${email} (PIN: ${pin})!`);
 }
@@ -1256,15 +1260,14 @@ let state = {
 const DEFAULT_SAMPLE_STATE_JSON = JSON.stringify(state);
 
 function getUserStateStorageKey() {
-  const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
+  const email = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
   return IS_LOCAL_PREVIEW
     ? `bryan_portal_preview_state_v2_${email}`
     : `bryan_portal_state_v2_${email}`;
 }
 
 function isBryanLegacyUser() {
-  const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
-  return email === "tri.nguyen2@vietunion.com.vn" || email === "quantritc1805@gmail.com";
+  return localStorage.getItem("bryan_portal_legacy_migration") === "1";
 }
 
 // Nạp state cô lập theo email người dùng (Local Preview dùng kho riêng biệt hoàn toàn)
@@ -1695,6 +1698,9 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false
     }
     if (Array.isArray(data.mcc_master) && typeof syncCustomMccFromCloud === "function") {
       syncCustomMccFromCloud(data.mcc_master);
+    }
+    if (data.app_launcher && typeof syncCompanyAppLauncherFromCloud === "function") {
+      syncCompanyAppLauncherFromCloud(data.app_launcher);
     }
     localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
     if (!IS_LOCAL_PREVIEW) {
@@ -6487,8 +6493,8 @@ function buildStepEmailDraft(obRecord, stepNo, stepKey) {
     return {
       stepNo: stepNo || 9,
       stepLabel: `Bước B${stepNo || 9}: Yêu cầu cấp thiết bị SmartPOS (BM_03)`,
-      to: "ASM Dept <asm.div@vietunion.com.vn>; OP PosHCM <op.poshcm@vietunion.com.vn>; OP PosHN <op.poshn@vietunion.com.vn>",
-      cc: "Omni Dept <omni.div@vietunion.com.vn>; Control Fee Group <_ic.fee@vietunion.com.vn>; Technical Terminal Operation <tech.tops@vietunion.com.vn>",
+      to: "ASM Dept; OP PosHCM; OP PosHN",
+      cc: "Omni Dept; Control Fee Group; Technical Terminal Operation",
       subject: `[${m.brand}] Yêu cầu cài đặt TK và Lắp đặt TBTT cho ${tkpyOffline} _ Đợt 1 (MN&MB)`,
       tkpyLabel: `TKPY Offline: ${tkpyOffline}`,
       body: `Dear ASM và T.OP HCM/HN,
@@ -6558,7 +6564,7 @@ Em cảm ơn ạ`
       stepNo: stepNo || 3,
       stepLabel: `Bước B${stepNo || 3}: Nhờ Trưởng Bộ Phận (TBP) duyệt CMS`,
       to: "Trưởng Bộ Phận (TBP)",
-      cc: "Omni Dept <omni.div@vietunion.com.vn>",
+      cc: "Omni Dept",
       subject: `[${m.brand}] Nhờ TBP duyệt hồ sơ Hợp đồng trên CMS (${tkpyOffline})`,
       tkpyLabel: `TKPY: ${tkpyOffline}`,
       body: `Dear anh/chị TBP,\n\nEm đã trình bộ Hợp đồng & Phụ lục của Đối tác ${m.legalName} (${m.brand}) lên CMS.\nNhờ anh/chị xem xét và phê duyệt giúp em để kịp tiến độ chuyển FC/LC trong ngày.\n\nEm cảm ơn ạ.`
@@ -6583,7 +6589,7 @@ Em cảm ơn ạ`
       stepNo: stepNo || 8,
       stepLabel: `Bước B${stepNo || 8}: Gửi / Đôn đốc Đối tác ký Hợp đồng`,
       to: `Đại diện ${m.brand}`,
-      cc: "Omni Dept <omni.div@vietunion.com.vn>",
+      cc: "Omni Dept",
       subject: `[${m.brand}-PAYOO] Gửi Bộ Hợp Đồng đã ký đóng mộc & Đề nghị ký hoàn trả`,
       tkpyLabel: `Đối tác: ${m.legalName}`,
       body: `Dear anh/chị ${m.brand},\n\nPayoo đã hoàn tất ký và đóng mộc Bộ Hợp Đồng hợp tác dịch vụ thanh toán với ${m.legalName}.\nEm gửi anh/chị bộ hợp đồng để ký tên, đóng mộc và gửi lại giúp em 01 bản gốc + bản scan màu để team tiến hành bước cấp thiết bị / cấu hình Go-live.\n\nEm cảm ơn anh/chị!`
@@ -7677,16 +7683,8 @@ window.addEventListener("DOMContentLoaded", async () => {
 // -------------------------------------------------------------
 // COMPANY APP LAUNCHER (9-DOT SWITCHER + PERSONAL PINS & LINKS)
 // -------------------------------------------------------------
+// Chỉ giữ các cổng công khai; liên kết/đường dẫn nội bộ do từng người dùng tự cấu hình trong localStorage
 const DEFAULT_COMPANY_APPS = [
-  {
-    id: "app-merchant-care",
-    name: "Merchant Care",
-    desc: "Quản lý & hỗ trợ đối tác",
-    url: "https://merchant.vietunion.com.vn:6006/merchant-care",
-    group: "Vận hành & Đối tác",
-    icon: "store",
-    keywords: "merchant care doi tac mc"
-  },
   {
     id: "app-payoo-portal",
     name: "Payoo Portal",
@@ -7695,33 +7693,6 @@ const DEFAULT_COMPANY_APPS = [
     group: "Vận hành & Đối tác",
     icon: "globe",
     keywords: "portal payoo giao dich"
-  },
-  {
-    id: "app-pm",
-    name: "PM (Project)",
-    desc: "Theo dõi tiến độ dự án",
-    url: "https://pm.vietunion.com.vn:9091/?controller=AuthController&action=login",
-    group: "Dự án & Công việc",
-    icon: "kanban",
-    keywords: "pm project du an task tien do"
-  },
-  {
-    id: "app-wiki",
-    name: "Wiki (XWiki)",
-    desc: "Tài liệu & quy trình SOP",
-    url: "https://wiki.vietunion.com.vn:9093/xwiki/bin/view/Main/",
-    group: "Nội bộ & Tài liệu",
-    icon: "book-open",
-    keywords: "wiki xwiki tai lieu sop quy trinh"
-  },
-  {
-    id: "app-hrm",
-    name: "HRM",
-    desc: "Chấm công, nghỉ phép, lương",
-    url: "https://hrm.vietunion.com.vn/web/index.php/auth/login",
-    group: "Nội bộ & Tài liệu",
-    icon: "users",
-    keywords: "hrm nhan su cham cong nghi phep luong"
   }
 ];
 
@@ -7758,8 +7729,57 @@ function saveCustomCompanyApps(list) {
   localStorage.setItem(`bportal_custom_apps_${getAppLauncherStorageSuffix()}`, JSON.stringify(list));
 }
 
+function getCloudCompanyApps() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return [];
+  try {
+    const raw = localStorage.getItem(`bportal_cloud_apps_${getAppLauncherStorageSuffix()}`);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function getCloudLocalPaths() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return [];
+  try {
+    const raw = localStorage.getItem(`bportal_cloud_paths_${getAppLauncherStorageSuffix()}`);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function syncCompanyAppLauncherFromCloud(cfg) {
+  if (!cfg || (typeof isDemoUser === "function" && isDemoUser())) return;
+  const suffix = getAppLauncherStorageSuffix();
+  if (!suffix || suffix === "default") return;
+  if (Array.isArray(cfg.apps)) {
+    localStorage.setItem(`bportal_cloud_apps_${suffix}`, JSON.stringify(cfg.apps));
+  }
+  if (Array.isArray(cfg.local_paths)) {
+    localStorage.setItem(`bportal_cloud_paths_${suffix}`, JSON.stringify(cfg.local_paths));
+  }
+  if (typeof renderAppLauncherList === "function") renderAppLauncherList();
+  if (typeof renderLocalPathsList === "function") renderLocalPathsList();
+}
+
+function mergeLauncherItemsById(...lists) {
+  const seen = new Set();
+  const out = [];
+  lists.forEach(arr => {
+    (arr || []).forEach(item => {
+      if (!item || !item.id || seen.has(item.id)) return;
+      seen.add(item.id);
+      out.push(item);
+    });
+  });
+  return out;
+}
+
 function getAllCompanyPortalApps() {
-  return [...DEFAULT_COMPANY_APPS, ...getCustomCompanyApps()];
+  return mergeLauncherItemsById(DEFAULT_COMPANY_APPS, getCloudCompanyApps(), getCustomCompanyApps());
 }
 
 function togglePinCompanyApp(appId, event) {
@@ -7831,59 +7851,9 @@ function handleSaveCustomCompanyApp(e) {
 }
 
 // -------------------------------------------------------------
-// LOCAL / NETWORK PATHS DIRECTORY (Ổ M:, I:)
+// LOCAL / NETWORK PATHS DIRECTORY (Cấu hình cá nhân trong localStorage)
 // -------------------------------------------------------------
-const DEFAULT_LOCAL_PATHS = [
-  {
-    id: "lp-sales-op-front",
-    name: "Bộ HĐ PA cơ bản (gửi ĐT review)",
-    path: "M:\\SALES OP-FRONT",
-    group: "Hợp đồng & BM",
-    note: "Bộ Hợp Đồng PA cơ bản gửi Đối tác review",
-    keywords: "bo hd hop dong pa co ban sales op front review"
-  },
-  {
-    id: "lp-asm-bm",
-    name: "Kho Biểu mẫu (các BM)",
-    path: "I:\\General Division\\Account System Management",
-    group: "Hợp đồng & BM",
-    note: "Các file BM01, BM01.01, BM03...",
-    keywords: "bm bieu mau bm01 bm03 asm account system management"
-  },
-  {
-    id: "lp-tra-gop-phi",
-    name: "Phí trả góp đầu ra đang áp dụng",
-    path: "M:\\Sản phẩm dịch vụ\\Trả góp\\Phí\\23. 03112026-ĐX-VU\\Tra gop_Phi dau ra_ap dung.xlsx",
-    group: "Sản phẩm & Phí",
-    note: "File Excel biểu phí trả góp đầu ra",
-    keywords: "tra gop phi dau ra ap dung excel xlsx"
-  },
-  {
-    id: "lp-qos-inactive",
-    name: "DS thiết bị không phát sinh GD",
-    path: "M:\\Report\\QoS",
-    group: "Báo cáo (Report)",
-    note: "File danh sách thiết bị không phát sinh giao dịch",
-    password: "PayooPOS",
-    keywords: "qos thiet bi khong phat sinh giao dich report pass"
-  },
-  {
-    id: "lp-omni-datalist-2026",
-    name: "Omni Datalist 2026",
-    path: "M:\\Report\\Sale_Performance\\2026\\Omni Datalist 2026",
-    group: "Báo cáo (Report)",
-    note: "Sale Performance 2026",
-    keywords: "omni datalist 2026 sale performance report"
-  },
-  {
-    id: "lp-du-an",
-    name: "Thư mục Dự Án gốc",
-    path: "M:\\Dự Án",
-    group: "Dự án",
-    note: "Kho thư mục dự án tổng",
-    keywords: "du an folder goc"
-  }
-];
+const DEFAULT_LOCAL_PATHS = [];
 
 let appLauncherTab = "APPS"; // APPS | PATHS
 
@@ -7916,7 +7886,7 @@ function savePinnedPathIds(ids) {
 }
 
 function getAllLocalPaths() {
-  return [...DEFAULT_LOCAL_PATHS, ...getCustomLocalPaths()];
+  return mergeLauncherItemsById(DEFAULT_LOCAL_PATHS, getCloudLocalPaths(), getCustomLocalPaths());
 }
 
 function copyLocalPathValue(encodedPath, label) {
@@ -9694,9 +9664,18 @@ function renderTopbarNotifPopover() {
   }).join('') + (alerts.length > 6 ? `<div class="text-center text-[11px] text-slate-400 pt-1">Và ${alerts.length - 6} nhắc hẹn khác...</div>` : '');
 }
 
-const BRYAN_ALERT_RECIPIENTS = "quantritc1805@gmail.com,tri.nguyen2@vietunion.com.vn";
+function getAlertRecipientsEmailList() {
+  const custom = localStorage.getItem("bportal_alert_recipients") || "";
+  if (custom.trim()) return custom.trim();
+  return typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
+}
 
 function sendAlertsDigestEmail() {
+  const recipients = getAlertRecipientsEmailList();
+  if (!recipients) {
+    showToast("Chưa cấu hình email nhận thông báo (hãy đăng nhập hoặc cấu hình trong Cài đặt).", true);
+    return;
+  }
   const alerts = getActiveAlerts();
   const today = new Date().toLocaleDateString('vi-VN');
   const lines = [
@@ -9714,9 +9693,9 @@ function sendAlertsDigestEmail() {
   const subject = `[Bryan Portal] Nhắc lịch họp & Đầu việc cần xử lý (${today})`;
   const body = lines.join("\n");
   if (navigator.clipboard) navigator.clipboard.writeText(`${subject}\n\n${body}`).catch(() => {});
-  window.location.href = `mailto:${BRYAN_ALERT_RECIPIENTS}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  addNotificationLog(`Đã tạo Email nhắc việc gửi tới ${BRYAN_ALERT_RECIPIENTS} (${alerts.length} mục)`);
-  showToast(`Đã soạn Email gửi ${BRYAN_ALERT_RECIPIENTS}!`);
+  window.location.href = `mailto:${recipients}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  addNotificationLog(`Đã tạo Email nhắc việc gửi tới ${recipients} (${alerts.length} mục)`);
+  showToast(`Đã soạn Email gửi ${recipients}!`);
 }
 
 function runDesktopNotificationCheck(forceShowSummary = false) {
@@ -9909,7 +9888,7 @@ function ensureNotifPrefsModal() {
       <form onsubmit="saveNotifPrefsFromModal(event)" class="p-5 space-y-4 text-xs">
         <div>
           <label class="block font-bold text-slate-700 mb-1">Email nhận nhắc hẹn của bạn *</label>
-          <input id="prefs-email-input" type="text" required placeholder="VD: ten.ban@vietunion.com.vn" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-medium" />
+          <input id="prefs-email-input" type="text" required placeholder="VD: ten.ban@company.com" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-medium" />
           <p class="text-[11px] text-slate-400 mt-1">Có thể nhập nhiều email cách nhau bằng dấu phẩy.</p>
         </div>
 
@@ -11313,27 +11292,12 @@ function generateSopTasks(channelKey, doneUntilStep = 0) {
 }
 
 // Load cô lập theo email người dùng hiện tại (Local Preview dùng kho riêng biệt)
-const _obEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
+const _obEmail = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
 const _isLocalPreviewOb = typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW;
 const _obUserRaw = localStorage.getItem(_isLocalPreviewOb ? `bryan_onboarding_preview_list_${_obEmail}` : `bryan_onboarding_list_${_obEmail}`);
-const _isBryanOb = _obEmail === "tri.nguyen2@vietunion.com.vn" || _obEmail === "quantritc1805@gmail.com";
+const _isBryanOb = localStorage.getItem("bryan_portal_legacy_migration") === "1";
 const _isDemoOb = typeof isDemoUser === "function" && isDemoUser(_obEmail);
-let onboardingList = JSON.parse(_obUserRaw || (!_isLocalPreviewOb && _isBryanOb ? localStorage.getItem("bryan_onboarding_list") : null) || "null") || (_isDemoOb && typeof buildDemoOnboardingList === "function" ? buildDemoOnboardingList() : (_isBryanOb ? [
-  {
-    id: "ob-gs25",
-    merchant_name: "GS25 Vietnam",
-    channel: "POS_PGW",
-    total_steps: 18,
-    tasks: generateSopTasks("POS_PGW", 4)
-  },
-  {
-    id: "ob-katinat",
-    merchant_name: "Katinat Saigon Kafe",
-    channel: "POS_PAYLINK",
-    total_steps: 18,
-    tasks: generateSopTasks("POS_PAYLINK", 2)
-  }
-] : []));
+let onboardingList = JSON.parse(_obUserRaw || (!_isLocalPreviewOb && _isBryanOb ? localStorage.getItem("bryan_onboarding_list") : null) || "null") || (_isDemoOb && typeof buildDemoOnboardingList === "function" ? buildDemoOnboardingList() : []);
 
 let showGraduatedOnboarding = false;
 let showOnboardingPipelineTier1 = false;
@@ -11362,7 +11326,7 @@ function toggleShowGraduatedOnboarding() {
 }
 
 function getOnboardingStorageKey() {
-  const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
+  const email = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
   return (typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW)
     ? `bryan_onboarding_preview_list_${email}`
     : `bryan_onboarding_list_${email}`;
@@ -13311,15 +13275,11 @@ function mapBportalStageToSheetStage(stage, isPaused) {
 }
 
 function getConfiguredLeadsSheetTarget() {
-  const userEmail = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "").trim().toLowerCase();
   const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
   const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   const gidMatch = savedUrl.match(/gid=(\d+)/);
   if (idMatch) {
     return { sheetId: idMatch[1], gid: gidMatch ? gidMatch[1] : "" };
-  }
-  if (userEmail === "tri.nguyen2@vietunion.com.vn") {
-    return { sheetId: "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y", gid: "1276224044" };
   }
   return { sheetId: "", gid: "" };
 }

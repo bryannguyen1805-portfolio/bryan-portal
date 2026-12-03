@@ -153,15 +153,14 @@ let state = {
 const DEFAULT_SAMPLE_STATE_JSON = JSON.stringify(state);
 
 function getUserStateStorageKey() {
-  const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
+  const email = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
   return IS_LOCAL_PREVIEW
     ? `bryan_portal_preview_state_v2_${email}`
     : `bryan_portal_state_v2_${email}`;
 }
 
 function isBryanLegacyUser() {
-  const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "tri.nguyen2@vietunion.com.vn";
-  return email === "tri.nguyen2@vietunion.com.vn" || email === "quantritc1805@gmail.com";
+  return localStorage.getItem("bryan_portal_legacy_migration") === "1";
 }
 
 // Nạp state cô lập theo email người dùng (Local Preview dùng kho riêng biệt hoàn toàn)
@@ -592,6 +591,9 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false
     }
     if (Array.isArray(data.mcc_master) && typeof syncCustomMccFromCloud === "function") {
       syncCustomMccFromCloud(data.mcc_master);
+    }
+    if (data.app_launcher && typeof syncCompanyAppLauncherFromCloud === "function") {
+      syncCompanyAppLauncherFromCloud(data.app_launcher);
     }
     localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
     if (!IS_LOCAL_PREVIEW) {

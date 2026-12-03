@@ -319,15 +319,11 @@ function mapBportalStageToSheetStage(stage, isPaused) {
 }
 
 function getConfiguredLeadsSheetTarget() {
-  const userEmail = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "").trim().toLowerCase();
   const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
   const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   const gidMatch = savedUrl.match(/gid=(\d+)/);
   if (idMatch) {
     return { sheetId: idMatch[1], gid: gidMatch ? gidMatch[1] : "" };
-  }
-  if (userEmail === "tri.nguyen2@vietunion.com.vn") {
-    return { sheetId: "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y", gid: "1276224044" };
   }
   return { sheetId: "", gid: "" };
 }

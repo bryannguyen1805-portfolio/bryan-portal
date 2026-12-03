@@ -345,9 +345,18 @@ function renderTopbarNotifPopover() {
   }).join('') + (alerts.length > 6 ? `<div class="text-center text-[11px] text-slate-400 pt-1">Và ${alerts.length - 6} nhắc hẹn khác...</div>` : '');
 }
 
-const BRYAN_ALERT_RECIPIENTS = "quantritc1805@gmail.com,tri.nguyen2@vietunion.com.vn";
+function getAlertRecipientsEmailList() {
+  const custom = localStorage.getItem("bportal_alert_recipients") || "";
+  if (custom.trim()) return custom.trim();
+  return typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
+}
 
 function sendAlertsDigestEmail() {
+  const recipients = getAlertRecipientsEmailList();
+  if (!recipients) {
+    showToast("Chưa cấu hình email nhận thông báo (hãy đăng nhập hoặc cấu hình trong Cài đặt).", true);
+    return;
+  }
   const alerts = getActiveAlerts();
   const today = new Date().toLocaleDateString('vi-VN');
   const lines = [
@@ -365,9 +374,9 @@ function sendAlertsDigestEmail() {
   const subject = `[Bryan Portal] Nhắc lịch họp & Đầu việc cần xử lý (${today})`;
   const body = lines.join("\n");
   if (navigator.clipboard) navigator.clipboard.writeText(`${subject}\n\n${body}`).catch(() => {});
-  window.location.href = `mailto:${BRYAN_ALERT_RECIPIENTS}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  addNotificationLog(`Đã tạo Email nhắc việc gửi tới ${BRYAN_ALERT_RECIPIENTS} (${alerts.length} mục)`);
-  showToast(`Đã soạn Email gửi ${BRYAN_ALERT_RECIPIENTS}!`);
+  window.location.href = `mailto:${recipients}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  addNotificationLog(`Đã tạo Email nhắc việc gửi tới ${recipients} (${alerts.length} mục)`);
+  showToast(`Đã soạn Email gửi ${recipients}!`);
 }
 
 function runDesktopNotificationCheck(forceShowSummary = false) {
@@ -560,7 +569,7 @@ function ensureNotifPrefsModal() {
       <form onsubmit="saveNotifPrefsFromModal(event)" class="p-5 space-y-4 text-xs">
         <div>
           <label class="block font-bold text-slate-700 mb-1">Email nhận nhắc hẹn của bạn *</label>
-          <input id="prefs-email-input" type="text" required placeholder="VD: ten.ban@vietunion.com.vn" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-medium" />
+          <input id="prefs-email-input" type="text" required placeholder="VD: ten.ban@company.com" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-medium" />
           <p class="text-[11px] text-slate-400 mt-1">Có thể nhập nhiều email cách nhau bằng dấu phẩy.</p>
         </div>
 

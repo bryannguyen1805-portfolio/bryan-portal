@@ -51,8 +51,8 @@ function buildStepEmailDraft(obRecord, stepNo, stepKey) {
     return {
       stepNo: stepNo || 9,
       stepLabel: `Bước B${stepNo || 9}: Yêu cầu cấp thiết bị SmartPOS (BM_03)`,
-      to: "ASM Dept <asm.div@vietunion.com.vn>; OP PosHCM <op.poshcm@vietunion.com.vn>; OP PosHN <op.poshn@vietunion.com.vn>",
-      cc: "Omni Dept <omni.div@vietunion.com.vn>; Control Fee Group <_ic.fee@vietunion.com.vn>; Technical Terminal Operation <tech.tops@vietunion.com.vn>",
+      to: "ASM Dept; OP PosHCM; OP PosHN",
+      cc: "Omni Dept; Control Fee Group; Technical Terminal Operation",
       subject: `[${m.brand}] Yêu cầu cài đặt TK và Lắp đặt TBTT cho ${tkpyOffline} _ Đợt 1 (MN&MB)`,
       tkpyLabel: `TKPY Offline: ${tkpyOffline}`,
       body: `Dear ASM và T.OP HCM/HN,
@@ -122,7 +122,7 @@ Em cảm ơn ạ`
       stepNo: stepNo || 3,
       stepLabel: `Bước B${stepNo || 3}: Nhờ Trưởng Bộ Phận (TBP) duyệt CMS`,
       to: "Trưởng Bộ Phận (TBP)",
-      cc: "Omni Dept <omni.div@vietunion.com.vn>",
+      cc: "Omni Dept",
       subject: `[${m.brand}] Nhờ TBP duyệt hồ sơ Hợp đồng trên CMS (${tkpyOffline})`,
       tkpyLabel: `TKPY: ${tkpyOffline}`,
       body: `Dear anh/chị TBP,\n\nEm đã trình bộ Hợp đồng & Phụ lục của Đối tác ${m.legalName} (${m.brand}) lên CMS.\nNhờ anh/chị xem xét và phê duyệt giúp em để kịp tiến độ chuyển FC/LC trong ngày.\n\nEm cảm ơn ạ.`
@@ -147,7 +147,7 @@ Em cảm ơn ạ`
       stepNo: stepNo || 8,
       stepLabel: `Bước B${stepNo || 8}: Gửi / Đôn đốc Đối tác ký Hợp đồng`,
       to: `Đại diện ${m.brand}`,
-      cc: "Omni Dept <omni.div@vietunion.com.vn>",
+      cc: "Omni Dept",
       subject: `[${m.brand}-PAYOO] Gửi Bộ Hợp Đồng đã ký đóng mộc & Đề nghị ký hoàn trả`,
       tkpyLabel: `Đối tác: ${m.legalName}`,
       body: `Dear anh/chị ${m.brand},\n\nPayoo đã hoàn tất ký và đóng mộc Bộ Hợp Đồng hợp tác dịch vụ thanh toán với ${m.legalName}.\nEm gửi anh/chị bộ hợp đồng để ký tên, đóng mộc và gửi lại giúp em 01 bản gốc + bản scan màu để team tiến hành bước cấp thiết bị / cấu hình Go-live.\n\nEm cảm ơn anh/chị!`
