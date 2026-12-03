@@ -556,6 +556,17 @@ function toggleObMoreMenu(forceState) {
   }
 }
 
+document.addEventListener("click", (e) => {
+  const obMenu = document.getElementById("ob-more-menu-dropdown");
+  if (obMenu && !obMenu.classList.contains("hidden") && !obMenu.contains(e.target) && e.target.id !== "btn-ob-more-menu") {
+    obMenu.classList.add("hidden");
+  }
+  const mMenu = document.getElementById("merchant-more-menu-dropdown");
+  if (mMenu && !mMenu.classList.contains("hidden") && !mMenu.contains(e.target) && e.target.id !== "btn-merchant-more-menu") {
+    mMenu.classList.add("hidden");
+  }
+});
+
 function renderOnboardingView() {
   saveOnboardingStorage();
 

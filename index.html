@@ -1058,8 +1058,8 @@
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>Thêm mới</span>
               </button>
-              <button type="button" id="btn-ob-more-menu" onclick="toggleObMoreMenu()" aria-label="Thêm tác vụ Triển khai mới" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition shrink-0">•••</button>
-              <div id="ob-more-menu-dropdown" class="hidden absolute right-0 top-10 z-30 w-56 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 text-xs">
+              <button type="button" id="btn-ob-more-menu" onclick="event.stopPropagation(); toggleObMoreMenu();" aria-label="Thêm tác vụ Triển khai mới" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition shrink-0">•••</button>
+              <div id="ob-more-menu-dropdown" style="top: calc(100% + 6px); right: 0; z-index: 60;" class="hidden absolute w-56 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 text-xs">
                 <button type="button" id="btn-ob-mode-vetting" onclick="setOnboardingViewMode('VETTING'); toggleObMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700 flex items-center justify-between">
                   <span id="ob-vetting-tab-label">Thẩm Định Đối Tác</span>
                 </button>
@@ -2237,6 +2237,6 @@
   </nav>
 
   <!-- ================= 4. CORE JAVASCRIPT ENGINE (BUNDLED FOR FAST LOAD) ================= -->
-  <script defer src="js/bportal.bundle.js?v=3.12.7"></script>
+  <script defer src="js/bportal.bundle.js?v=3.12.8"></script>
 </body>
 </html>

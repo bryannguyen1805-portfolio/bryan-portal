@@ -3955,8 +3955,8 @@ function renderMerchantWorkspaceBody() {
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>Tạo Đầu Việc</span>
               </button>
-              <button type="button" onclick="toggleMerchantMoreMenu()" aria-label="Thêm tác vụ đối tác" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition shrink-0">•••</button>
-              <div id="merchant-more-menu-dropdown" class="hidden absolute right-0 top-11 z-30 w-56 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 text-xs">
+              <button type="button" id="btn-merchant-more-menu" onclick="event.stopPropagation(); toggleMerchantMoreMenu();" aria-label="Thêm tác vụ đối tác" class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition shrink-0">•••</button>
+              <div id="merchant-more-menu-dropdown" style="top: calc(100% + 6px); right: 0; z-index: 60;" class="hidden absolute w-56 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 text-xs">
                 <button type="button" onclick="openMerchantReportModal('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-teal-700">Báo cáo Zalo / Email</button>
                 <button type="button" onclick="editMerchantName('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Đổi tên đối tác</button>
                 <button type="button" onclick="editMerchantBrandName('${merchant.id}'); toggleMerchantMoreMenu(false);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 font-semibold text-slate-700">Tên thương hiệu (${merchant.brand_name || merchant.name})</button>
@@ -11753,6 +11753,17 @@ function toggleObMoreMenu(forceState) {
     menu.classList.toggle("hidden");
   }
 }
+
+document.addEventListener("click", (e) => {
+  const obMenu = document.getElementById("ob-more-menu-dropdown");
+  if (obMenu && !obMenu.classList.contains("hidden") && !obMenu.contains(e.target) && e.target.id !== "btn-ob-more-menu") {
+    obMenu.classList.add("hidden");
+  }
+  const mMenu = document.getElementById("merchant-more-menu-dropdown");
+  if (mMenu && !mMenu.classList.contains("hidden") && !mMenu.contains(e.target) && e.target.id !== "btn-merchant-more-menu") {
+    mMenu.classList.add("hidden");
+  }
+});
 
 function renderOnboardingView() {
   saveOnboardingStorage();
