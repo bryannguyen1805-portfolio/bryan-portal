@@ -1703,6 +1703,9 @@ div[id^="modal-"] select {
 .border-transparent {
   border-color: transparent;
 }
+.h-\[38px\] {
+  height: 38px;
+}
 .min-h-\[38px\] {
   min-height: 38px;
 }

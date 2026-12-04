@@ -791,7 +791,24 @@ function deleteFolder(fId) {
 }
 
 // MERCHANT MODAL (Thêm mới)
+function lookupMerchantTaxCode() {
+  if (typeof triggerModalTaxLookup !== "function") return;
+  triggerModalTaxLookup({
+    taxInputId: "merchant-tax-code",
+    legalInputId: null,
+    brandInputId: "merchant-name",
+    addressInputId: "merchant-address",
+    statusBannerId: "merchant-tax-status",
+    btnId: "btn-merchant-tax-lookup"
+  });
+}
+
 function openNewMerchantModal() {
+  const addrEl = document.getElementById("merchant-address");
+  if (addrEl) addrEl.value = "";
+  if (typeof clearTaxLookupStatusBanner === "function") {
+    clearTaxLookupStatusBanner("merchant-tax-status");
+  }
   document.getElementById("modal-new-merchant").classList.remove("hidden");
 }
 
@@ -818,6 +835,7 @@ function handleSaveNewMerchant(e) {
   const name = document.getElementById("merchant-name").value.trim();
   const alias = document.getElementById("merchant-alias").value.trim();
   const taxCode = (document.getElementById("merchant-tax-code")?.value || "").trim();
+  const address = (document.getElementById("merchant-address")?.value || "").trim();
   const industry = document.getElementById("merchant-industry").value.trim() || "Doanh nghiệp Chuỗi";
   const gmv = document.getElementById("merchant-gmv").value.trim() || "~500M GMV/tháng";
   const folderPath = document.getElementById("merchant-folder-path").value.trim();
@@ -831,6 +849,7 @@ function handleSaveNewMerchant(e) {
     id: newMId,
     name: name,
     tax_code: taxCode,
+    address: address,
     alias: alias.startsWith("@") ? alias : "@" + alias,
     industry: industry,
     expected_gmv: gmv,

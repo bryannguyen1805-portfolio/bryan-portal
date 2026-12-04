@@ -1746,6 +1746,9 @@ div[id^="modal-"] select {
 .border-transparent {
   border-color: transparent;
 }
+.h-\[38px\] {
+  height: 38px;
+}
 .min-h-\[38px\] {
   min-height: 38px;
 }
@@ -2394,7 +2397,7 @@ div[id^="modal-"] select {
               </button>
               <button type="button" onclick="openDealModal()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 transition shadow-sm">
                 <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>+ Thêm Thương Vụ</span>
+                <span>Thêm Thương Vụ</span>
               </button>
             </div>
           </div>
@@ -3354,23 +3357,33 @@ div[id^="modal-"] select {
             <input type="text" id="merchant-alias" required placeholder="@katinat" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none">
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST)</label>
-            <input type="text" id="merchant-tax-code" placeholder="VD: 0312345678" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-mono">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div class="min-w-0">
+            <label for="merchant-tax-code" class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST)</label>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <input type="text" id="merchant-tax-code" placeholder="VD: 0312345678" class="w-full min-w-0 flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-teal-500 font-mono">
+              <button type="button" id="btn-merchant-tax-lookup" onclick="lookupMerchantTaxCode()" class="h-[38px] shrink-0 px-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 text-[11px] font-bold transition whitespace-nowrap">Tra MST</button>
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Quy Mô / Ngành Nghề</label>
-            <input type="text" id="merchant-industry" placeholder="VD: Chuỗi F&B 80+ Cửa Hàng" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Doanh Số (GMV)</label>
-            <input type="text" id="merchant-gmv" placeholder="VD: ~500M GMV/tháng" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
+          <div class="min-w-0">
+            <label for="merchant-gmv" class="block font-bold text-slate-700 mb-1">Doanh Số (GMV)</label>
+            <input type="text" id="merchant-gmv" placeholder="VD: ~500M GMV/tháng" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
           </div>
         </div>
+        <div id="merchant-tax-status" class="hidden"></div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">Đường Dẫn Folder Cục Bộ (Tùy chọn)</label>
-          <input type="text" id="merchant-folder-path" placeholder="https://drive.google.com/drive/folders/..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-mono text-[11px]">
+          <label for="merchant-address" class="block font-bold text-slate-700 mb-1">Địa Chỉ Trụ Sở (Trên GPKD)</label>
+          <input type="text" id="merchant-address" placeholder="VD: 208 Cô Bắc, Phường Cầu Ông Lãnh, TP Hồ Chí Minh" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:bg-white focus:border-teal-500">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div class="min-w-0">
+            <label for="merchant-industry" class="block font-bold text-slate-700 mb-1">Quy Mô / Ngành Nghề</label>
+            <input type="text" id="merchant-industry" placeholder="VD: Chuỗi F&B 80+ Cửa Hàng" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
+          </div>
+          <div class="min-w-0">
+            <label for="merchant-folder-path" class="block font-bold text-slate-700 mb-1">Đường Dẫn Folder Cục Bộ (Tùy chọn)</label>
+            <input type="text" id="merchant-folder-path" placeholder="https://drive.google.com/drive/folders/..." class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-mono text-[11px]">
+          </div>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
@@ -3465,27 +3478,41 @@ div[id^="modal-"] select {
           />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST) *</label>
-            <input 
-              type="text" 
-              id="ob-tax-code" 
-              required 
-              placeholder="VD: 0312345678" 
-              class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-mono font-bold"
-            />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div class="min-w-0">
+            <label for="ob-tax-code" class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST) *</label>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <input 
+                type="text" 
+                id="ob-tax-code" 
+                required 
+                placeholder="VD: 0312345678" 
+                class="w-full min-w-0 flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-mono font-bold"
+              />
+              <button type="button" id="btn-ob-tax-lookup" onclick="lookupOnboardingTaxCode()" class="h-[38px] shrink-0 px-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 text-[11px] font-bold transition whitespace-nowrap">Tra MST</button>
+            </div>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu (Mã TKVH) *</label>
+          <div class="min-w-0">
+            <label for="ob-brand-name" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu (Mã TKVH) *</label>
             <input 
               type="text" 
               id="ob-brand-name" 
               required 
               placeholder="VD: HIGHLANDS, JTRUE..." 
-              class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-bold"
+              class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-bold"
             />
           </div>
+        </div>
+        <div id="ob-tax-status" class="hidden"></div>
+
+        <div>
+          <label for="ob-address" class="block font-bold text-slate-700 mb-1">Địa Chỉ Trụ Sở (Trên GPKD)</label>
+          <input 
+            type="text" 
+            id="ob-address" 
+            placeholder="VD: 208 Cô Bắc, Phường Cầu Ông Lãnh, TP Hồ Chí Minh" 
+            class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-medium"
+          />
         </div>
 
         <div>
@@ -3950,6 +3977,6 @@ div[id^="modal-"] select {
   </nav>
 
   <!-- ================= 4. CORE JAVASCRIPT ENGINE (BUNDLED FOR FAST LOAD) ================= -->
-  <script defer src="js/bportal.bundle.js?v=3.12.12"></script>
+  <script defer src="js/bportal.bundle.js?v=3.12.13"></script>
 </body>
 </html>

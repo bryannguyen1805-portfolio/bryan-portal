@@ -7,6 +7,7 @@ LOAD_ORDER = [
     "js/auth.js",
     "js/demo-data.js",
     "js/state-sync.js",
+    "js/tax-lookup.js",
     "js/navigation.js",
     "js/meetings.js",
     "js/dashboard.js",

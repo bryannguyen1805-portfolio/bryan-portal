@@ -714,6 +714,7 @@ function handoverDealToOnboarding(dealId) {
     id: "ob-" + Date.now().toString().slice(-5),
     merchant_name: deal.legal_name || deal.brand,
     tax_code: deal.tax_code || "",
+    address: deal.address || "",
     brand_name: shortBrand,
     industry: "Chuỗi B2B Enterprise",
     contact_name: deal.contact_name || "",
@@ -755,18 +756,26 @@ function ensureDealModal() {
       <form onsubmit="handleSaveDeal(event)" class="space-y-3 text-xs">
         <input type="hidden" id="deal-id-hidden" value="">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-          <div>
+          <div class="min-w-0">
             <label for="deal-brand" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu / Chuỗi *</label>
-            <input type="text" id="deal-brand" required placeholder="VD: Katinat Saigon Kafe" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+            <input type="text" id="deal-brand" required placeholder="VD: Katinat Saigon Kafe" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
           </div>
-          <div>
+          <div class="min-w-0">
             <label for="deal-tax-code" class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST)</label>
-            <input type="text" id="deal-tax-code" placeholder="VD: 0316123456" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <input type="text" id="deal-tax-code" placeholder="VD: 0316123456" class="w-full min-w-0 flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-mono">
+              <button type="button" id="btn-deal-tax-lookup" onclick="lookupDealTaxCode()" class="h-[38px] shrink-0 px-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 text-[11px] font-bold transition whitespace-nowrap">Tra MST</button>
+            </div>
           </div>
         </div>
+        <div id="deal-tax-status" class="hidden"></div>
         <div>
           <label for="deal-legal-name" class="block font-bold text-slate-700 mb-1">Tên Pháp Nhân (Công Ty Trên GPKD)</label>
           <input type="text" id="deal-legal-name" placeholder="VD: CÔNG TY CỔ PHẦN CAFÉ KATINAT" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+        </div>
+        <div>
+          <label for="deal-address" class="block font-bold text-slate-700 mb-1">Địa Chỉ Trụ Sở (Trên GPKD)</label>
+          <input type="text" id="deal-address" placeholder="VD: 208 Cô Bắc, Phường Cầu Ông Lãnh, TP Hồ Chí Minh" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
         </div>
         <div class="grid grid-cols-2 gap-3 items-end">
           <div>
@@ -834,15 +843,35 @@ function ensureDealModal() {
   document.body.appendChild(el);
 }
 
-function openDealModal(dealId) {
+function lookupDealTaxCode() {
+  if (typeof triggerModalTaxLookup !== "function") return;
+  triggerModalTaxLookup({
+    taxInputId: "deal-tax-code",
+    legalInputId: "deal-legal-name",
+    brandInputId: "deal-brand",
+    addressInputId: "deal-address",
+    statusBannerId: "deal-tax-status",
+    btnId: "btn-deal-tax-lookup"
+  });
+}
+
+function openDealModal(dealId, prefill) {
   ensureDealModal();
   const deals = ensurePipelineDealsState();
   const deal = dealId ? deals.find(d => d.id === dealId) : null;
+  const pf = (!deal && prefill && typeof prefill === "object") ? prefill : null;
   document.getElementById("deal-modal-heading").textContent = deal ? `Cập Nhật: ${deal.brand}` : "Thêm Thương Vụ Mới";
   document.getElementById("deal-id-hidden").value = deal ? deal.id : "";
-  document.getElementById("deal-brand").value = deal ? deal.brand : "";
-  document.getElementById("deal-legal-name").value = deal ? (deal.legal_name || "") : "";
-  document.getElementById("deal-tax-code").value = deal ? (deal.tax_code || "") : "";
+  document.getElementById("deal-brand").value = deal ? deal.brand : (pf?.brand || "");
+  document.getElementById("deal-legal-name").value = deal ? (deal.legal_name || "") : (pf?.legal_name || "");
+  document.getElementById("deal-tax-code").value = deal ? (deal.tax_code || "") : (pf?.tax_code || "");
+  const addrEl = document.getElementById("deal-address");
+  if (addrEl) addrEl.value = deal ? (deal.address || "") : (pf?.address || "");
+  if (pf && pf.status && typeof renderTaxLookupStatusBanner === "function") {
+    renderTaxLookupStatusBanner("deal-tax-status", pf, "");
+  } else if (typeof clearTaxLookupStatusBanner === "function") {
+    clearTaxLookupStatusBanner("deal-tax-status");
+  }
   document.getElementById("deal-contact").value = deal ? (deal.contact_name || "") : "";
   document.getElementById("deal-phone").value = deal ? (deal.phone || "") : "";
   document.getElementById("deal-model").value = deal ? (deal.model || "") : "";
@@ -901,6 +930,7 @@ function handleSaveDeal(e) {
   if (!brand) return;
   const legal_name = document.getElementById("deal-legal-name").value.trim();
   const tax_code = document.getElementById("deal-tax-code").value.trim();
+  const address = (document.getElementById("deal-address")?.value || "").trim();
   const contact_name = document.getElementById("deal-contact").value.trim();
   const phone = document.getElementById("deal-phone").value.trim();
   const model = document.getElementById("deal-model").value.trim();
@@ -920,6 +950,7 @@ function handleSaveDeal(e) {
       deal.brand = brand;
       deal.legal_name = legal_name;
       deal.tax_code = tax_code;
+      deal.address = address;
       deal.contact_name = contact_name;
       deal.phone = phone;
       deal.model = model;
@@ -942,6 +973,7 @@ function handleSaveDeal(e) {
       brand,
       legal_name,
       tax_code,
+      address,
       contact_name,
       phone,
       model,

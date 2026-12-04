@@ -30,6 +30,7 @@ function buildOnboardingCopyFields(ob) {
   return [
     { key: "legal_name", label: "Tên Đối Tác / Pháp Nhân", value: ob.merchant_name || "" },
     { key: "tax_code", label: "Mã Số Thuế (MST)", value: ob.tax_code || "" },
+    { key: "address", label: "Địa Chỉ Trụ Sở", value: ob.address || "" },
     { key: "brand_name", label: "Tên Thương Hiệu", value: ob.brand_name || ob.merchant_name || "" },
     { key: "tkvh", label: "Mã TKVH (tự sinh)", value: tkvhList.join(" / ") },
     { key: "industry", label: "Ngành Nghề Kinh Doanh", value: ob.industry || "" },
@@ -61,16 +62,18 @@ function copyOnboardingBundle(obId, bundleType) {
     text = [
       `Tên Pháp Nhân: ${ob.merchant_name || ""}`,
       `Mã Số Thuế: ${ob.tax_code || ""}`,
+      ob.address ? `Địa chỉ trụ sở: ${ob.address}` : "",
       `Tên Thương Hiệu: ${ob.brand_name || ""}`,
       `Mã TKVH: ${tkvh}`,
       `Ngành nghề: ${ob.industry || ""}`,
       `Kênh: ${chLabel}`
-    ].join("\n");
+    ].filter(Boolean).join("\n");
   } else if (bundleType === "BM01") {
     label = "Bộ BM01 / BM01.01";
     text = [
       `Đơn vị đối tác: ${ob.merchant_name || ""}`,
       `MST: ${ob.tax_code || ""}`,
+      ob.address ? `Địa chỉ trụ sở: ${ob.address}` : "",
       `Thương hiệu / TKVH: ${ob.brand_name || ""} (${tkvh})`,
       `Lĩnh vực kinh doanh: ${ob.industry || ""}`,
       ob.mcc_code ? `MCC: ${ob.mcc_code}` : "",
@@ -81,10 +84,11 @@ function copyOnboardingBundle(obId, bundleType) {
     text = [
       `Pháp nhân: ${ob.merchant_name || ""}`,
       `MST: ${ob.tax_code || ""}`,
+      ob.address ? `Địa chỉ trụ sở: ${ob.address}` : "",
       `Mã TKVH: ${tkvh}`,
       `Kênh triển khai: ${chLabel}`,
       `Đầu mối liên hệ: ${ob.contact_name || ""}`
-    ].join("\n");
+    ].filter(Boolean).join("\n");
   }
   copyTextWithToast(text, label);
 }

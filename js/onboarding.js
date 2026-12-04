@@ -164,12 +164,27 @@ function saveOnboardingStorage(skipCloudSync = false) {
   }
 }
 
-function openNewOnboardingModal() {
-  document.getElementById("ob-merchant-name").value = "";
+function lookupOnboardingTaxCode() {
+  if (typeof triggerModalTaxLookup !== "function") return;
+  triggerModalTaxLookup({
+    taxInputId: "ob-tax-code",
+    legalInputId: "ob-merchant-name",
+    brandInputId: "ob-brand-name",
+    addressInputId: "ob-address",
+    statusBannerId: "ob-tax-status",
+    btnId: "btn-ob-tax-lookup"
+  });
+}
+
+function openNewOnboardingModal(prefill) {
+  const pf = prefill && typeof prefill === "object" ? prefill : null;
+  document.getElementById("ob-merchant-name").value = pf?.legal_name || "";
   const taxEl = document.getElementById("ob-tax-code");
-  if (taxEl) taxEl.value = "";
+  if (taxEl) taxEl.value = pf?.tax_code || "";
   const brandEl = document.getElementById("ob-brand-name");
-  if (brandEl) brandEl.value = "";
+  if (brandEl) brandEl.value = pf?.brand || "";
+  const addrEl = document.getElementById("ob-address");
+  if (addrEl) addrEl.value = pf?.address || "";
   const indEl = document.getElementById("ob-industry");
   if (indEl) indEl.value = "";
   const contactEl = document.getElementById("ob-contact-name");
@@ -178,6 +193,11 @@ function openNewOnboardingModal() {
   if (prevEl) {
     prevEl.classList.add("hidden");
     prevEl.innerHTML = "";
+  }
+  if (pf && pf.status && typeof renderTaxLookupStatusBanner === "function") {
+    renderTaxLookupStatusBanner("ob-tax-status", pf, "");
+  } else if (typeof clearTaxLookupStatusBanner === "function") {
+    clearTaxLookupStatusBanner("ob-tax-status");
   }
   document.getElementById("ob-channel-type").value = "POS";
   document.getElementById("modal-new-onboarding").classList.remove("hidden");
@@ -192,6 +212,7 @@ function handleCreateOnboarding(e) {
   const name = document.getElementById("ob-merchant-name").value.trim();
   const taxCode = (document.getElementById("ob-tax-code")?.value || "").trim();
   const brandName = (document.getElementById("ob-brand-name")?.value || "").trim() || name;
+  const address = (document.getElementById("ob-address")?.value || "").trim();
   const industry = (document.getElementById("ob-industry")?.value || "").trim();
   const contactName = (document.getElementById("ob-contact-name")?.value || "").trim();
   const channel = document.getElementById("ob-channel-type").value;
@@ -202,6 +223,7 @@ function handleCreateOnboarding(e) {
     id: "ob-" + Date.now().toString().slice(-5),
     merchant_name: name,
     tax_code: taxCode,
+    address: address,
     brand_name: brandName,
     industry: industry,
     contact_name: contactName,
@@ -271,6 +293,7 @@ function handleGraduateOnboarding(e) {
     name: ob.merchant_name,
     brand_name: ob.brand_name || ob.merchant_name,
     tax_code: ob.tax_code || "",
+    address: ob.address || "",
     alias: alias.startsWith("@") ? alias : "@" + alias,
     industry: industry,
     expected_gmv: gmv,

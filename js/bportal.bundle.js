@@ -1814,6 +1814,378 @@ setInterval(() => {
 
 ;
 
+/* === js/tax-lookup.js === */
+// ============================================================================
+// SHARED VIETQR / GDT TAX CODE (MST) LOOKUP MODULE
+// ============================================================================
+(function () {
+  const MST_CACHE_KEY = "bportal_mst_cache_v1";
+  const MST_TIMEOUT_MS = 8000;
+  const _mstMemCache = Object.create(null);
+
+  function escapeTaxHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function readSessionCache() {
+    try {
+      const raw = sessionStorage.getItem(MST_CACHE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeSessionCache(key, value) {
+    try {
+      const map = readSessionCache();
+      map[key] = value;
+      sessionStorage.setItem(MST_CACHE_KEY, JSON.stringify(map));
+    } catch (_) {
+      // Ignore quota / private mode errors
+    }
+  }
+
+  function normalizeTaxCode(raw) {
+    const cleaned = String(raw || "")
+      .trim()
+      .replace(/[–—]/g, "-")
+      .replace(/\s+/g, "");
+    if (!cleaned) return "";
+    if (/^\d{10}$/.test(cleaned)) return cleaned;
+    if (/^\d{10}-\d{3}$/.test(cleaned)) return cleaned;
+    if (/^\d{13}$/.test(cleaned)) return cleaned.slice(0, 10) + "-" + cleaned.slice(10);
+    return "";
+  }
+
+  function isTaxCodeLikeInput(raw) {
+    const stripped = String(raw || "")
+      .trim()
+      .replace(/^(tra\s*cứu\s*mst|tra\s*mst|mst)\s*[:\-]?\s*/i, "");
+    return normalizeTaxCode(stripped);
+  }
+
+  function classifyTaxStatus(statusStr) {
+    const st = String(statusStr || "").trim().toLowerCase();
+    if (!st) return true;
+    if (/(ngừng|chấm dứt|đóng|tạm nghỉ|giải thể|thu hồi)/.test(st)) return false;
+    if (st.includes("đang hoạt động")) return true;
+    return true;
+  }
+
+  async function lookupBusinessByTaxCode(rawMst) {
+    const cleanMst = normalizeTaxCode(rawMst);
+    if (!cleanMst) {
+      throw new Error("MST không hợp lệ (cần 10 chữ số hoặc định dạng 10 số - 3 số).");
+    }
+
+    if (_mstMemCache[cleanMst]) {
+      return _mstMemCache[cleanMst];
+    }
+    const sess = readSessionCache();
+    if (sess[cleanMst] && sess[cleanMst].tax_code) {
+      _mstMemCache[cleanMst] = sess[cleanMst];
+      return sess[cleanMst];
+    }
+
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), MST_TIMEOUT_MS) : null;
+
+    let res;
+    try {
+      res = await fetch(`https://api.vietqr.io/v2/business/${encodeURIComponent(cleanMst)}`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === "AbortError") {
+        throw new Error("Quá thời gian tra cứu (8 giây). Vui lòng thử lại.");
+      }
+      throw new Error("Không thể kết nối máy chủ tra cứu MST. Vui lòng kiểm tra kết nối mạng.");
+    }
+    if (timer) clearTimeout(timer);
+
+    if (res.status === 429) {
+      throw new Error("Tra cứu hơi nhanh (giới hạn tốc độ API). Vui lòng thử lại sau vài giây.");
+    }
+
+    let json = null;
+    try {
+      json = await res.json();
+    } catch (_) {
+      throw new Error("Phản hồi từ máy chủ tra cứu MST không hợp lệ. Vui lòng thử lại.");
+    }
+
+    if (!res.ok) {
+      const desc = String(json?.desc || "").toLowerCase();
+      if (desc.includes("rate") || desc.includes("limit") || desc.includes("too many")) {
+        throw new Error("Tra cứu hơi nhanh (giới hạn tốc độ API). Vui lòng thử lại sau vài giây.");
+      }
+      throw new Error(`Không tìm thấy doanh nghiệp với MST ${cleanMst}.`);
+    }
+
+    if (!json || json.code !== "00" || !json.data) {
+      const desc = String(json?.desc || "").toLowerCase();
+      if (desc.includes("rate") || desc.includes("limit") || desc.includes("too many")) {
+        throw new Error("Tra cứu hơi nhanh (giới hạn tốc độ API). Vui lòng thử lại sau vài giây.");
+      }
+      throw new Error(`Không tìm thấy doanh nghiệp với MST ${cleanMst}.`);
+    }
+
+    const d = json.data;
+    const statusText = String(d.status || "").trim();
+    const result = {
+      tax_code: String(d.id || cleanMst).trim(),
+      legal_name: String(d.name || "").trim(),
+      short_name: String(d.shortName || "").trim(),
+      international_name: String(d.internationalName || "").trim(),
+      address: String(d.address || "").trim(),
+      status: statusText || "Đang hoạt động",
+      isActive: classifyTaxStatus(statusText)
+    };
+
+    _mstMemCache[cleanMst] = result;
+    writeSessionCache(cleanMst, result);
+    return result;
+  }
+
+  function copyTaxLookupAddress(encodedAddr) {
+    const addr = decodeURIComponent(encodedAddr || "");
+    if (!addr) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(addr).then(() => {
+        if (typeof showToast === "function") showToast("✓ Đã copy địa chỉ trụ sở!");
+      }).catch(() => {});
+    }
+  }
+
+  function renderTaxLookupStatusBanner(containerId, result, errorMsg) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    if (errorMsg) {
+      el.className = "px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold flex items-center gap-1.5";
+      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span><span class="min-w-0 break-words">${escapeTaxHtml(errorMsg)}</span>`;
+      return;
+    }
+
+    if (!result) {
+      el.className = "hidden";
+      el.innerHTML = "";
+      return;
+    }
+
+    const active = result.isActive !== false;
+    const wrapCls = active
+      ? "px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] flex flex-wrap items-center justify-between gap-2"
+      : "px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] flex flex-wrap items-center justify-between gap-2";
+    const dotCls = active ? "bg-emerald-500" : "bg-rose-500";
+    const statusLabel = escapeTaxHtml(result.status || (active ? "Đang hoạt động" : "Ngừng hoạt động"));
+    const extraName = result.legal_name
+      ? `<span class="text-slate-600 font-medium truncate max-w-[260px]" title="${escapeTaxHtml(result.legal_name)}">• ${escapeTaxHtml(result.legal_name)}</span>`
+      : "";
+    const copyBtn = result.address
+      ? `<button type="button" onclick="copyTaxLookupAddress('${encodeURIComponent(result.address)}')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[10px] font-bold shrink-0 transition">Copy địa chỉ</button>`
+      : "";
+
+    el.className = wrapCls;
+    el.innerHTML = `
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="w-2 h-2 rounded-full ${dotCls} shrink-0"></span>
+        <span class="font-bold shrink-0">${statusLabel}</span>
+        ${extraName}
+      </div>
+      ${copyBtn}
+    `;
+  }
+
+  function clearTaxLookupStatusBanner(containerId) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.className = "hidden";
+    el.innerHTML = "";
+  }
+
+  async function triggerModalTaxLookup(opts) {
+    const {
+      taxInputId,
+      legalInputId,
+      brandInputId,
+      addressInputId,
+      statusBannerId,
+      btnId
+    } = opts || {};
+
+    const taxEl = document.getElementById(taxInputId);
+    const btnEl = btnId ? document.getElementById(btnId) : null;
+    if (!taxEl) return null;
+
+    const rawMst = taxEl.value.trim();
+    if (!rawMst) {
+      const msg = "Vui lòng nhập Mã Số Thuế (10 chữ số) trước khi tra cứu.";
+      renderTaxLookupStatusBanner(statusBannerId, null, msg);
+      if (typeof showToast === "function") showToast(msg, true);
+      taxEl.focus();
+      return null;
+    }
+
+    const origLabel = btnEl ? btnEl.textContent : "";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Đang tra...";
+    }
+
+    try {
+      const res = await lookupBusinessByTaxCode(rawMst);
+      taxEl.value = res.tax_code;
+
+      if (legalInputId) {
+        const legalEl = document.getElementById(legalInputId);
+        if (legalEl && res.legal_name) legalEl.value = res.legal_name;
+      }
+      if (addressInputId) {
+        const addrEl = document.getElementById(addressInputId);
+        if (addrEl && res.address) addrEl.value = res.address;
+      }
+      if (brandInputId) {
+        const brandEl = document.getElementById(brandInputId);
+        if (brandEl && !brandEl.value.trim()) {
+          brandEl.value = res.short_name || res.legal_name || "";
+        }
+      }
+
+      renderTaxLookupStatusBanner(statusBannerId, res, "");
+      if (typeof showToast === "function") {
+        showToast(res.isActive
+          ? `✓ Đã tra cứu MST ${res.tax_code} — ${res.legal_name}`
+          : `⚠ MST ${res.tax_code}: ${res.status}`, !res.isActive);
+      }
+      return res;
+    } catch (err) {
+      const msg = (err && err.message) || "Không thể tra cứu MST lúc này.";
+      renderTaxLookupStatusBanner(statusBannerId, null, msg);
+      if (typeof showToast === "function") showToast(msg, true);
+      return null;
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = origLabel || "Tra MST";
+      }
+    }
+  }
+
+  function renderOmnibarTaxResultCard(result) {
+    window._lastOmnibarTaxResult = result;
+    const active = result.isActive !== false;
+    const badgeCls = active
+      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+      : "bg-rose-50 text-rose-700 border-rose-200";
+    const dotCls = active ? "bg-emerald-500" : "bg-rose-500";
+    const statusText = escapeTaxHtml(result.status || (active ? "Đang hoạt động" : "Ngừng hoạt động"));
+
+    return `
+      <div class="p-3 rounded-xl bg-white border border-teal-200 shadow-xs space-y-2 text-left">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-900 break-words">${escapeTaxHtml(result.legal_name || "Không rõ tên pháp nhân")}</div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-[11px] font-bold">MST: ${escapeTaxHtml(result.tax_code)}</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${badgeCls}">
+                <span class="w-1.5 h-1.5 rounded-full ${dotCls}"></span>
+                ${statusText}
+              </span>
+            </div>
+          </div>
+        </div>
+        ${result.address ? `
+          <div class="text-[11px] text-slate-600 leading-relaxed bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/70 break-words">
+            <span class="font-bold text-slate-700">Địa chỉ:</span> ${escapeTaxHtml(result.address)}
+          </div>
+        ` : ""}
+        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+          <button type="button" onclick="copyLastOmnibarTaxProfile()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold transition">Copy hồ sơ</button>
+          <button type="button" onclick="createDealFromLastOmnibarTax()" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">+ Tạo Thương Vụ</button>
+          <button type="button" onclick="createOnboardingFromLastOmnibarTax()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition">+ Tạo Onboarding</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function copyLastOmnibarTaxProfile() {
+    const r = window._lastOmnibarTaxResult;
+    if (!r) return;
+    const text = [
+      `Pháp nhân: ${r.legal_name || ""}`,
+      `MST: ${r.tax_code || ""}`,
+      `Địa chỉ: ${r.address || ""}`
+    ].join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        if (typeof showToast === "function") showToast("✓ Đã copy hồ sơ MST!");
+      }).catch(() => {});
+    }
+  }
+
+  function createDealFromLastOmnibarTax() {
+    const r = window._lastOmnibarTaxResult;
+    if (!r) return;
+    if (typeof hideOmnibarPreview === "function") hideOmnibarPreview();
+    if (typeof closeCommandCenter === "function") closeCommandCenter();
+    if (typeof navigateTo === "function") navigateTo("PIPELINE");
+    if (typeof openDealModal === "function") {
+      openDealModal(null, {
+        tax_code: r.tax_code,
+        legal_name: r.legal_name,
+        brand: r.short_name || r.legal_name,
+        address: r.address,
+        status: r.status,
+        isActive: r.isActive
+      });
+    }
+  }
+
+  function createOnboardingFromLastOmnibarTax() {
+    const r = window._lastOmnibarTaxResult;
+    if (!r) return;
+    if (typeof hideOmnibarPreview === "function") hideOmnibarPreview();
+    if (typeof closeCommandCenter === "function") closeCommandCenter();
+    if (typeof navigateTo === "function") navigateTo("ONBOARDING");
+    if (typeof openNewOnboardingModal === "function") {
+      openNewOnboardingModal({
+        tax_code: r.tax_code,
+        legal_name: r.legal_name,
+        brand: r.short_name || r.legal_name,
+        address: r.address,
+        status: r.status,
+        isActive: r.isActive
+      });
+    }
+  }
+
+  window.normalizeTaxCode = normalizeTaxCode;
+  window.isTaxCodeLikeInput = isTaxCodeLikeInput;
+  window.lookupBusinessByTaxCode = lookupBusinessByTaxCode;
+  window.copyTaxLookupAddress = copyTaxLookupAddress;
+  window.renderTaxLookupStatusBanner = renderTaxLookupStatusBanner;
+  window.clearTaxLookupStatusBanner = clearTaxLookupStatusBanner;
+  window.triggerModalTaxLookup = triggerModalTaxLookup;
+  window.renderOmnibarTaxResultCard = renderOmnibarTaxResultCard;
+  window.copyLastOmnibarTaxProfile = copyLastOmnibarTaxProfile;
+  window.createDealFromLastOmnibarTax = createDealFromLastOmnibarTax;
+  window.createOnboardingFromLastOmnibarTax = createOnboardingFromLastOmnibarTax;
+})();
+
+;
+
 /* === js/navigation.js === */
 // Navigation, Sidebar, Theme & Feedback Module
 // -------------------------------------------------------------
@@ -5116,7 +5488,24 @@ function deleteFolder(fId) {
 }
 
 // MERCHANT MODAL (Thêm mới)
+function lookupMerchantTaxCode() {
+  if (typeof triggerModalTaxLookup !== "function") return;
+  triggerModalTaxLookup({
+    taxInputId: "merchant-tax-code",
+    legalInputId: null,
+    brandInputId: "merchant-name",
+    addressInputId: "merchant-address",
+    statusBannerId: "merchant-tax-status",
+    btnId: "btn-merchant-tax-lookup"
+  });
+}
+
 function openNewMerchantModal() {
+  const addrEl = document.getElementById("merchant-address");
+  if (addrEl) addrEl.value = "";
+  if (typeof clearTaxLookupStatusBanner === "function") {
+    clearTaxLookupStatusBanner("merchant-tax-status");
+  }
   document.getElementById("modal-new-merchant").classList.remove("hidden");
 }
 
@@ -5143,6 +5532,7 @@ function handleSaveNewMerchant(e) {
   const name = document.getElementById("merchant-name").value.trim();
   const alias = document.getElementById("merchant-alias").value.trim();
   const taxCode = (document.getElementById("merchant-tax-code")?.value || "").trim();
+  const address = (document.getElementById("merchant-address")?.value || "").trim();
   const industry = document.getElementById("merchant-industry").value.trim() || "Doanh nghiệp Chuỗi";
   const gmv = document.getElementById("merchant-gmv").value.trim() || "~500M GMV/tháng";
   const folderPath = document.getElementById("merchant-folder-path").value.trim();
@@ -5156,6 +5546,7 @@ function handleSaveNewMerchant(e) {
     id: newMId,
     name: name,
     tax_code: taxCode,
+    address: address,
     alias: alias.startsWith("@") ? alias : "@" + alias,
     industry: industry,
     expected_gmv: gmv,
@@ -8636,6 +9027,20 @@ function handleCommandCenterInput(raw) {
   ).slice(0, 4);
 
   const items = [];
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(q) : "";
+  if (detectedMst) {
+    items.push(`
+      <div id="cc-mst-lookup-slot">
+        <button type="button" onclick="runOmnibarTaxLookup('${detectedMst}', 'cc')" class="w-full p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-300 flex items-center justify-between gap-2 text-left transition">
+          <div class="min-w-0">
+            <div class="font-extrabold text-teal-900 truncate">Tra cứu MST "${detectedMst}" (Tổng cục Thuế)</div>
+            <div class="text-[11px] text-teal-700 truncate">Lấy tên pháp nhân, trạng thái hoạt động &amp; địa chỉ trụ sở</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10px] font-extrabold text-teal-800 shrink-0">Enter ↵</span>
+        </button>
+      </div>
+    `);
+  }
   matchedPaths.forEach(p => {
     const encPath = encodeURIComponent(p.path);
     const encPass = p.password ? encodeURIComponent(p.password) : "";
@@ -8708,10 +9113,56 @@ function submitCommandCenter(e) {
   const desktopInp = document.getElementById("nlp-command-input");
   const cmd = (ccInp?.value || "").trim();
   if (!cmd) return;
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(cmd) : "";
+  if (detectedMst) {
+    runOmnibarTaxLookup(detectedMst, "cc");
+    return;
+  }
   if (desktopInp) desktopInp.value = cmd;
   ccInp.value = "";
   closeCommandCenter();
   handleCommandSubmit(e);
+}
+
+async function runOmnibarTaxLookup(rawMst, target) {
+  const isCc = target === "cc";
+  const box = isCc ? document.getElementById("command-center-modal") : document.getElementById("omnibar-preview");
+  if (box) box.classList.remove("hidden");
+
+  let slot = document.getElementById(isCc ? "cc-mst-lookup-slot" : "desktop-mst-lookup-slot");
+  if (!slot) {
+    const fallback = document.getElementById(isCc ? "cc-live-results" : "omnibar-preview-suggestions");
+    if (!fallback) return;
+    slot = document.createElement("div");
+    slot.id = isCc ? "cc-mst-lookup-slot" : "desktop-mst-lookup-slot";
+    fallback.prepend(slot);
+  }
+
+  const safeMst = String(rawMst || "").replace(/[<>"'&]/g, "");
+  slot.innerHTML = `
+    <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 text-xs font-semibold text-teal-800 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse shrink-0"></span>
+      <span>Đang tra cứu MST <span class="font-mono font-bold">${safeMst}</span> (Tổng cục Thuế)...</span>
+    </div>
+  `;
+
+  try {
+    if (typeof lookupBusinessByTaxCode !== "function") {
+      throw new Error("Module tra cứu MST chưa sẵn sàng.");
+    }
+    const res = await lookupBusinessByTaxCode(rawMst);
+    slot.innerHTML = typeof renderOmnibarTaxResultCard === "function"
+      ? renderOmnibarTaxResultCard(res)
+      : "";
+  } catch (err) {
+    const msg = String((err && err.message) || "Không thể tra cứu MST lúc này.").replace(/[<>"'&]/g, "");
+    slot.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-2">
+        <span class="font-semibold">${msg}</span>
+        <button type="button" onclick="runOmnibarTaxLookup('${safeMst}', '${isCc ? "cc" : "desktop"}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold shrink-0">Thử lại</button>
+      </div>
+    `;
+  }
 }
 
 function selectOmnibarPartner(merchantId) {
@@ -8811,6 +9262,36 @@ function handleOmnibarLivePreview(raw) {
       box.classList.remove("hidden");
       return;
     }
+  }
+
+  // -0.6. Tra cứu MST nhanh từ Omnibar (10-13 chữ số, có thể có dấu '-')
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(val) : "";
+  if (detectedMst) {
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold">Tra cứu MST (Tổng cục Thuế)</span>`);
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono font-bold">${detectedMst}</span>`);
+    const localMerchants = (state?.merchants || []).filter(m => norm(m.tax_code).includes(norm(detectedMst))).slice(0, 2);
+    const localHtml = localMerchants.map(m => `
+      <button type="button" onclick="selectMerchant('${m.id}'); navigateTo('PROJECTS'); hideOmnibarPreview();" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 border border-slate-200/80 flex items-center justify-between text-left text-xs transition">
+        <span class="font-bold text-slate-800 truncate">🏢 ${m.name}</span>
+        <span class="text-[10px] font-bold text-teal-700 shrink-0">Đã có trên Portal →</span>
+      </button>
+    `).join("");
+    suggHtml = `
+      <div id="desktop-mst-lookup-slot">
+        <button type="button" onclick="runOmnibarTaxLookup('${detectedMst}', 'desktop')" class="w-full p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-300 flex items-center justify-between gap-2 text-left transition">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-teal-900 truncate">Tra cứu MST "${detectedMst}" (Tổng cục Thuế)</div>
+            <div class="text-[11px] text-teal-700 truncate">Lấy tên pháp nhân, trạng thái hoạt động &amp; địa chỉ trụ sở</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10px] font-extrabold text-teal-800 shrink-0">Enter ↵</span>
+        </button>
+      </div>
+      ${localHtml}
+    `;
+    tokensEl.innerHTML = chips.join("");
+    if (suggEl) suggEl.innerHTML = suggHtml;
+    box.classList.remove("hidden");
+    return;
   }
 
   // -0.5. Tra cứu MCC nhanh từ Omnibar: "mcc <từ khóa>" hoặc "tra cứu mcc <từ khóa>"
@@ -9015,11 +9496,21 @@ function handleOmnibarLivePreview(raw) {
 
 async function handleCommandSubmit(e) {
   e.preventDefault();
-  hideOmnibarPreview();
   const input = document.getElementById("nlp-command-input");
   const rawCmd = input.value.trim();
-  if (!rawCmd) return;
+  if (!rawCmd) {
+    hideOmnibarPreview();
+    return;
+  }
 
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(rawCmd) : "";
+  if (detectedMst) {
+    handleOmnibarLivePreview(rawCmd);
+    runOmnibarTaxLookup(detectedMst, "desktop");
+    return;
+  }
+
+  hideOmnibarPreview();
   input.value = "";
   const batchSteps = parseOmnibarBatchCommands(rawCmd);
   if (batchSteps.length <= 1) {
@@ -11351,12 +11842,27 @@ function saveOnboardingStorage(skipCloudSync = false) {
   }
 }
 
-function openNewOnboardingModal() {
-  document.getElementById("ob-merchant-name").value = "";
+function lookupOnboardingTaxCode() {
+  if (typeof triggerModalTaxLookup !== "function") return;
+  triggerModalTaxLookup({
+    taxInputId: "ob-tax-code",
+    legalInputId: "ob-merchant-name",
+    brandInputId: "ob-brand-name",
+    addressInputId: "ob-address",
+    statusBannerId: "ob-tax-status",
+    btnId: "btn-ob-tax-lookup"
+  });
+}
+
+function openNewOnboardingModal(prefill) {
+  const pf = prefill && typeof prefill === "object" ? prefill : null;
+  document.getElementById("ob-merchant-name").value = pf?.legal_name || "";
   const taxEl = document.getElementById("ob-tax-code");
-  if (taxEl) taxEl.value = "";
+  if (taxEl) taxEl.value = pf?.tax_code || "";
   const brandEl = document.getElementById("ob-brand-name");
-  if (brandEl) brandEl.value = "";
+  if (brandEl) brandEl.value = pf?.brand || "";
+  const addrEl = document.getElementById("ob-address");
+  if (addrEl) addrEl.value = pf?.address || "";
   const indEl = document.getElementById("ob-industry");
   if (indEl) indEl.value = "";
   const contactEl = document.getElementById("ob-contact-name");
@@ -11365,6 +11871,11 @@ function openNewOnboardingModal() {
   if (prevEl) {
     prevEl.classList.add("hidden");
     prevEl.innerHTML = "";
+  }
+  if (pf && pf.status && typeof renderTaxLookupStatusBanner === "function") {
+    renderTaxLookupStatusBanner("ob-tax-status", pf, "");
+  } else if (typeof clearTaxLookupStatusBanner === "function") {
+    clearTaxLookupStatusBanner("ob-tax-status");
   }
   document.getElementById("ob-channel-type").value = "POS";
   document.getElementById("modal-new-onboarding").classList.remove("hidden");
@@ -11379,6 +11890,7 @@ function handleCreateOnboarding(e) {
   const name = document.getElementById("ob-merchant-name").value.trim();
   const taxCode = (document.getElementById("ob-tax-code")?.value || "").trim();
   const brandName = (document.getElementById("ob-brand-name")?.value || "").trim() || name;
+  const address = (document.getElementById("ob-address")?.value || "").trim();
   const industry = (document.getElementById("ob-industry")?.value || "").trim();
   const contactName = (document.getElementById("ob-contact-name")?.value || "").trim();
   const channel = document.getElementById("ob-channel-type").value;
@@ -11389,6 +11901,7 @@ function handleCreateOnboarding(e) {
     id: "ob-" + Date.now().toString().slice(-5),
     merchant_name: name,
     tax_code: taxCode,
+    address: address,
     brand_name: brandName,
     industry: industry,
     contact_name: contactName,
@@ -11458,6 +11971,7 @@ function handleGraduateOnboarding(e) {
     name: ob.merchant_name,
     brand_name: ob.brand_name || ob.merchant_name,
     tax_code: ob.tax_code || "",
+    address: ob.address || "",
     alias: alias.startsWith("@") ? alias : "@" + alias,
     industry: industry,
     expected_gmv: gmv,
@@ -12206,6 +12720,7 @@ function buildOnboardingCopyFields(ob) {
   return [
     { key: "legal_name", label: "Tên Đối Tác / Pháp Nhân", value: ob.merchant_name || "" },
     { key: "tax_code", label: "Mã Số Thuế (MST)", value: ob.tax_code || "" },
+    { key: "address", label: "Địa Chỉ Trụ Sở", value: ob.address || "" },
     { key: "brand_name", label: "Tên Thương Hiệu", value: ob.brand_name || ob.merchant_name || "" },
     { key: "tkvh", label: "Mã TKVH (tự sinh)", value: tkvhList.join(" / ") },
     { key: "industry", label: "Ngành Nghề Kinh Doanh", value: ob.industry || "" },
@@ -12237,16 +12752,18 @@ function copyOnboardingBundle(obId, bundleType) {
     text = [
       `Tên Pháp Nhân: ${ob.merchant_name || ""}`,
       `Mã Số Thuế: ${ob.tax_code || ""}`,
+      ob.address ? `Địa chỉ trụ sở: ${ob.address}` : "",
       `Tên Thương Hiệu: ${ob.brand_name || ""}`,
       `Mã TKVH: ${tkvh}`,
       `Ngành nghề: ${ob.industry || ""}`,
       `Kênh: ${chLabel}`
-    ].join("\n");
+    ].filter(Boolean).join("\n");
   } else if (bundleType === "BM01") {
     label = "Bộ BM01 / BM01.01";
     text = [
       `Đơn vị đối tác: ${ob.merchant_name || ""}`,
       `MST: ${ob.tax_code || ""}`,
+      ob.address ? `Địa chỉ trụ sở: ${ob.address}` : "",
       `Thương hiệu / TKVH: ${ob.brand_name || ""} (${tkvh})`,
       `Lĩnh vực kinh doanh: ${ob.industry || ""}`,
       ob.mcc_code ? `MCC: ${ob.mcc_code}` : "",
@@ -12257,10 +12774,11 @@ function copyOnboardingBundle(obId, bundleType) {
     text = [
       `Pháp nhân: ${ob.merchant_name || ""}`,
       `MST: ${ob.tax_code || ""}`,
+      ob.address ? `Địa chỉ trụ sở: ${ob.address}` : "",
       `Mã TKVH: ${tkvh}`,
       `Kênh triển khai: ${chLabel}`,
       `Đầu mối liên hệ: ${ob.contact_name || ""}`
-    ].join("\n");
+    ].filter(Boolean).join("\n");
   }
   copyTextWithToast(text, label);
 }
@@ -13704,6 +14222,7 @@ function handoverDealToOnboarding(dealId) {
     id: "ob-" + Date.now().toString().slice(-5),
     merchant_name: deal.legal_name || deal.brand,
     tax_code: deal.tax_code || "",
+    address: deal.address || "",
     brand_name: shortBrand,
     industry: "Chuỗi B2B Enterprise",
     contact_name: deal.contact_name || "",
@@ -13745,18 +14264,26 @@ function ensureDealModal() {
       <form onsubmit="handleSaveDeal(event)" class="space-y-3 text-xs">
         <input type="hidden" id="deal-id-hidden" value="">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-          <div>
+          <div class="min-w-0">
             <label for="deal-brand" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu / Chuỗi *</label>
-            <input type="text" id="deal-brand" required placeholder="VD: Katinat Saigon Kafe" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+            <input type="text" id="deal-brand" required placeholder="VD: Katinat Saigon Kafe" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
           </div>
-          <div>
+          <div class="min-w-0">
             <label for="deal-tax-code" class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST)</label>
-            <input type="text" id="deal-tax-code" placeholder="VD: 0316123456" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <input type="text" id="deal-tax-code" placeholder="VD: 0316123456" class="w-full min-w-0 flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-mono">
+              <button type="button" id="btn-deal-tax-lookup" onclick="lookupDealTaxCode()" class="h-[38px] shrink-0 px-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 text-[11px] font-bold transition whitespace-nowrap">Tra MST</button>
+            </div>
           </div>
         </div>
+        <div id="deal-tax-status" class="hidden"></div>
         <div>
           <label for="deal-legal-name" class="block font-bold text-slate-700 mb-1">Tên Pháp Nhân (Công Ty Trên GPKD)</label>
           <input type="text" id="deal-legal-name" placeholder="VD: CÔNG TY CỔ PHẦN CAFÉ KATINAT" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+        </div>
+        <div>
+          <label for="deal-address" class="block font-bold text-slate-700 mb-1">Địa Chỉ Trụ Sở (Trên GPKD)</label>
+          <input type="text" id="deal-address" placeholder="VD: 208 Cô Bắc, Phường Cầu Ông Lãnh, TP Hồ Chí Minh" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
         </div>
         <div class="grid grid-cols-2 gap-3 items-end">
           <div>
@@ -13824,15 +14351,35 @@ function ensureDealModal() {
   document.body.appendChild(el);
 }
 
-function openDealModal(dealId) {
+function lookupDealTaxCode() {
+  if (typeof triggerModalTaxLookup !== "function") return;
+  triggerModalTaxLookup({
+    taxInputId: "deal-tax-code",
+    legalInputId: "deal-legal-name",
+    brandInputId: "deal-brand",
+    addressInputId: "deal-address",
+    statusBannerId: "deal-tax-status",
+    btnId: "btn-deal-tax-lookup"
+  });
+}
+
+function openDealModal(dealId, prefill) {
   ensureDealModal();
   const deals = ensurePipelineDealsState();
   const deal = dealId ? deals.find(d => d.id === dealId) : null;
+  const pf = (!deal && prefill && typeof prefill === "object") ? prefill : null;
   document.getElementById("deal-modal-heading").textContent = deal ? `Cập Nhật: ${deal.brand}` : "Thêm Thương Vụ Mới";
   document.getElementById("deal-id-hidden").value = deal ? deal.id : "";
-  document.getElementById("deal-brand").value = deal ? deal.brand : "";
-  document.getElementById("deal-legal-name").value = deal ? (deal.legal_name || "") : "";
-  document.getElementById("deal-tax-code").value = deal ? (deal.tax_code || "") : "";
+  document.getElementById("deal-brand").value = deal ? deal.brand : (pf?.brand || "");
+  document.getElementById("deal-legal-name").value = deal ? (deal.legal_name || "") : (pf?.legal_name || "");
+  document.getElementById("deal-tax-code").value = deal ? (deal.tax_code || "") : (pf?.tax_code || "");
+  const addrEl = document.getElementById("deal-address");
+  if (addrEl) addrEl.value = deal ? (deal.address || "") : (pf?.address || "");
+  if (pf && pf.status && typeof renderTaxLookupStatusBanner === "function") {
+    renderTaxLookupStatusBanner("deal-tax-status", pf, "");
+  } else if (typeof clearTaxLookupStatusBanner === "function") {
+    clearTaxLookupStatusBanner("deal-tax-status");
+  }
   document.getElementById("deal-contact").value = deal ? (deal.contact_name || "") : "";
   document.getElementById("deal-phone").value = deal ? (deal.phone || "") : "";
   document.getElementById("deal-model").value = deal ? (deal.model || "") : "";
@@ -13891,6 +14438,7 @@ function handleSaveDeal(e) {
   if (!brand) return;
   const legal_name = document.getElementById("deal-legal-name").value.trim();
   const tax_code = document.getElementById("deal-tax-code").value.trim();
+  const address = (document.getElementById("deal-address")?.value || "").trim();
   const contact_name = document.getElementById("deal-contact").value.trim();
   const phone = document.getElementById("deal-phone").value.trim();
   const model = document.getElementById("deal-model").value.trim();
@@ -13910,6 +14458,7 @@ function handleSaveDeal(e) {
       deal.brand = brand;
       deal.legal_name = legal_name;
       deal.tax_code = tax_code;
+      deal.address = address;
       deal.contact_name = contact_name;
       deal.phone = phone;
       deal.model = model;
@@ -13932,6 +14481,7 @@ function handleSaveDeal(e) {
       brand,
       legal_name,
       tax_code,
+      address,
       contact_name,
       phone,
       model,

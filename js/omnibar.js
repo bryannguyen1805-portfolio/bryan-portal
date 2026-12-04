@@ -126,6 +126,20 @@ function handleCommandCenterInput(raw) {
   ).slice(0, 4);
 
   const items = [];
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(q) : "";
+  if (detectedMst) {
+    items.push(`
+      <div id="cc-mst-lookup-slot">
+        <button type="button" onclick="runOmnibarTaxLookup('${detectedMst}', 'cc')" class="w-full p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-300 flex items-center justify-between gap-2 text-left transition">
+          <div class="min-w-0">
+            <div class="font-extrabold text-teal-900 truncate">Tra cứu MST "${detectedMst}" (Tổng cục Thuế)</div>
+            <div class="text-[11px] text-teal-700 truncate">Lấy tên pháp nhân, trạng thái hoạt động &amp; địa chỉ trụ sở</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10px] font-extrabold text-teal-800 shrink-0">Enter ↵</span>
+        </button>
+      </div>
+    `);
+  }
   matchedPaths.forEach(p => {
     const encPath = encodeURIComponent(p.path);
     const encPass = p.password ? encodeURIComponent(p.password) : "";
@@ -198,10 +212,56 @@ function submitCommandCenter(e) {
   const desktopInp = document.getElementById("nlp-command-input");
   const cmd = (ccInp?.value || "").trim();
   if (!cmd) return;
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(cmd) : "";
+  if (detectedMst) {
+    runOmnibarTaxLookup(detectedMst, "cc");
+    return;
+  }
   if (desktopInp) desktopInp.value = cmd;
   ccInp.value = "";
   closeCommandCenter();
   handleCommandSubmit(e);
+}
+
+async function runOmnibarTaxLookup(rawMst, target) {
+  const isCc = target === "cc";
+  const box = isCc ? document.getElementById("command-center-modal") : document.getElementById("omnibar-preview");
+  if (box) box.classList.remove("hidden");
+
+  let slot = document.getElementById(isCc ? "cc-mst-lookup-slot" : "desktop-mst-lookup-slot");
+  if (!slot) {
+    const fallback = document.getElementById(isCc ? "cc-live-results" : "omnibar-preview-suggestions");
+    if (!fallback) return;
+    slot = document.createElement("div");
+    slot.id = isCc ? "cc-mst-lookup-slot" : "desktop-mst-lookup-slot";
+    fallback.prepend(slot);
+  }
+
+  const safeMst = String(rawMst || "").replace(/[<>"'&]/g, "");
+  slot.innerHTML = `
+    <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 text-xs font-semibold text-teal-800 flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse shrink-0"></span>
+      <span>Đang tra cứu MST <span class="font-mono font-bold">${safeMst}</span> (Tổng cục Thuế)...</span>
+    </div>
+  `;
+
+  try {
+    if (typeof lookupBusinessByTaxCode !== "function") {
+      throw new Error("Module tra cứu MST chưa sẵn sàng.");
+    }
+    const res = await lookupBusinessByTaxCode(rawMst);
+    slot.innerHTML = typeof renderOmnibarTaxResultCard === "function"
+      ? renderOmnibarTaxResultCard(res)
+      : "";
+  } catch (err) {
+    const msg = String((err && err.message) || "Không thể tra cứu MST lúc này.").replace(/[<>"'&]/g, "");
+    slot.innerHTML = `
+      <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-2">
+        <span class="font-semibold">${msg}</span>
+        <button type="button" onclick="runOmnibarTaxLookup('${safeMst}', '${isCc ? "cc" : "desktop"}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold shrink-0">Thử lại</button>
+      </div>
+    `;
+  }
 }
 
 function selectOmnibarPartner(merchantId) {
@@ -301,6 +361,36 @@ function handleOmnibarLivePreview(raw) {
       box.classList.remove("hidden");
       return;
     }
+  }
+
+  // -0.6. Tra cứu MST nhanh từ Omnibar (10-13 chữ số, có thể có dấu '-')
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(val) : "";
+  if (detectedMst) {
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold">Tra cứu MST (Tổng cục Thuế)</span>`);
+    chips.push(`<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono font-bold">${detectedMst}</span>`);
+    const localMerchants = (state?.merchants || []).filter(m => norm(m.tax_code).includes(norm(detectedMst))).slice(0, 2);
+    const localHtml = localMerchants.map(m => `
+      <button type="button" onclick="selectMerchant('${m.id}'); navigateTo('PROJECTS'); hideOmnibarPreview();" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 border border-slate-200/80 flex items-center justify-between text-left text-xs transition">
+        <span class="font-bold text-slate-800 truncate">🏢 ${m.name}</span>
+        <span class="text-[10px] font-bold text-teal-700 shrink-0">Đã có trên Portal →</span>
+      </button>
+    `).join("");
+    suggHtml = `
+      <div id="desktop-mst-lookup-slot">
+        <button type="button" onclick="runOmnibarTaxLookup('${detectedMst}', 'desktop')" class="w-full p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100/80 border border-teal-300 flex items-center justify-between gap-2 text-left transition">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-teal-900 truncate">Tra cứu MST "${detectedMst}" (Tổng cục Thuế)</div>
+            <div class="text-[11px] text-teal-700 truncate">Lấy tên pháp nhân, trạng thái hoạt động &amp; địa chỉ trụ sở</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10px] font-extrabold text-teal-800 shrink-0">Enter ↵</span>
+        </button>
+      </div>
+      ${localHtml}
+    `;
+    tokensEl.innerHTML = chips.join("");
+    if (suggEl) suggEl.innerHTML = suggHtml;
+    box.classList.remove("hidden");
+    return;
   }
 
   // -0.5. Tra cứu MCC nhanh từ Omnibar: "mcc <từ khóa>" hoặc "tra cứu mcc <từ khóa>"
@@ -505,11 +595,21 @@ function handleOmnibarLivePreview(raw) {
 
 async function handleCommandSubmit(e) {
   e.preventDefault();
-  hideOmnibarPreview();
   const input = document.getElementById("nlp-command-input");
   const rawCmd = input.value.trim();
-  if (!rawCmd) return;
+  if (!rawCmd) {
+    hideOmnibarPreview();
+    return;
+  }
 
+  const detectedMst = typeof isTaxCodeLikeInput === "function" ? isTaxCodeLikeInput(rawCmd) : "";
+  if (detectedMst) {
+    handleOmnibarLivePreview(rawCmd);
+    runOmnibarTaxLookup(detectedMst, "desktop");
+    return;
+  }
+
+  hideOmnibarPreview();
   input.value = "";
   const batchSteps = parseOmnibarBatchCommands(rawCmd);
   if (batchSteps.length <= 1) {
