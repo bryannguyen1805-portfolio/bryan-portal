@@ -661,9 +661,9 @@ function enableBrowserDeadlineNotifications() {
 function getBrowserNotifButtonHtml() {
   if (typeof Notification === "undefined") return "";
   if (isBrowserNotifEnabled()) {
-    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200/70 text-[10px] font-bold whitespace-nowrap"><i data-lucide="bell-ring" class="w-3 h-3"></i><span>Đang nhắc</span></span>`;
+    return `<span class="h-7 inline-flex items-center gap-1 px-2.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/70 text-[11px] font-bold whitespace-nowrap"><i data-lucide="bell-ring" class="w-3 h-3"></i><span>Đang nhắc</span></span>`;
   }
-  return `<button type="button" onclick="enableBrowserDeadlineNotifications()" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[10px] font-bold transition whitespace-nowrap" title="Nhận thông báo trình duyệt khi có việc tới hạn"><i data-lucide="bell" class="w-3 h-3"></i><span>Bật nhắc</span></button>`;
+  return `<button type="button" onclick="enableBrowserDeadlineNotifications()" class="h-7 inline-flex items-center gap-1 px-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[11px] font-bold transition whitespace-nowrap" title="Nhận thông báo trình duyệt khi có việc tới hạn"><i data-lucide="bell" class="w-3 h-3"></i><span>Bật nhắc</span></button>`;
 }
 
 function renderDashboardDeadlineAlerts() {
@@ -742,8 +742,8 @@ function renderDashboardDeadlineAlerts() {
       <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
         ${getBrowserNotifButtonHtml()}
         ${topTask ? `
-        <button onclick="toggleTaskDone('${topTask.id}')" class="px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition whitespace-nowrap">✓ Xong ngay</button>
-        <button onclick="snoozeTaskOneDay('${topTask.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition whitespace-nowrap">+1 ngày</button>
+        <button type="button" onclick="toggleTaskDone('${topTask.id}')" class="h-7 inline-flex items-center px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white border border-transparent text-[11px] font-bold transition whitespace-nowrap">✓ Xong ngay</button>
+        <button type="button" onclick="snoozeTaskOneDay('${topTask.id}')" class="h-7 inline-flex items-center px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-transparent text-[11px] font-bold transition whitespace-nowrap">+1 ngày</button>
         ` : ""}
       </div>
     </div>

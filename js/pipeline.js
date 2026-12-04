@@ -184,16 +184,16 @@ function renderPipelineView() {
 
               ${deal.next_action || followupBadge ? `
                 <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
-                  ${deal.next_action ? `<span class="text-[10px] font-semibold text-slate-700 truncate max-w-[170px]" title="${deal.next_action}">→ ${deal.next_action}</span>` : "<span></span>"}
+                  ${deal.next_action ? `<span class="text-[10px] font-semibold text-slate-700 min-w-0 truncate flex-1" title="${deal.next_action}">→ ${deal.next_action}</span>` : "<span></span>"}
                   ${followupBadge}
                 </div>
               ` : ""}
 
               ${latestNote ? `<div class="p-2 rounded-lg bg-slate-50 border border-slate-100 text-[10px] text-slate-600 leading-relaxed">${latestNote}</div>` : ""}
 
-              <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-1 text-[10px]">
-                <span class="font-bold text-teal-700 truncate">${deal.expected_gmv || "Chưa ước tính"}</span>
-                <div class="flex items-center gap-1 shrink-0">
+              <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                <span class="font-bold text-teal-700 shrink-0 whitespace-nowrap">${deal.expected_gmv || "Chưa ước tính"}</span>
+                <div class="flex items-center gap-1 shrink-0 ml-auto">
                   ${prevStage ? `<button type="button" onclick="moveDealStage('${deal.id}', '${prevStage}')" title="Lùi lại 1 bước" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">←</button>` : ""}
                   ${nextStage ? `<button type="button" onclick="moveDealStage('${deal.id}', '${nextStage}')" title="Chuyển sang bước tiếp theo" class="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold">→</button>` : ""}
                   <button type="button" onclick="openZaloOutreachForDeal('${deal.id}')" title="Soạn tin nhắn Zalo chào khách" class="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold">Zalo</button>
@@ -754,7 +754,7 @@ function ensureDealModal() {
       </div>
       <form onsubmit="handleSaveDeal(event)" class="space-y-3 text-xs">
         <input type="hidden" id="deal-id-hidden" value="">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-brand" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu / Chuỗi *</label>
             <input type="text" id="deal-brand" required placeholder="VD: Katinat Saigon Kafe" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
@@ -768,7 +768,7 @@ function ensureDealModal() {
           <label for="deal-legal-name" class="block font-bold text-slate-700 mb-1">Tên Pháp Nhân (Công Ty Trên GPKD)</label>
           <input type="text" id="deal-legal-name" placeholder="VD: CÔNG TY CỔ PHẦN CAFÉ KATINAT" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-contact" class="block font-bold text-slate-700 mb-1">Người Liên Hệ</label>
             <input type="text" id="deal-contact" placeholder="VD: Anh Minh" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -782,7 +782,7 @@ function ensureDealModal() {
           <label for="deal-model" class="block font-bold text-slate-700 mb-1">Nhu Cầu / Mô Hình Đề Xuất</label>
           <input type="text" id="deal-model" placeholder="VD: SmartPOS + Đối soát T+1" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-gmv" class="block font-bold text-slate-700 mb-1">Quy Mô Dự Kiến</label>
             <input type="text" id="deal-gmv" placeholder="VD: ~300M GMV/tháng" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -797,7 +797,7 @@ function ensureDealModal() {
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-next-action" class="block font-bold text-slate-700 mb-1">Việc Cần Làm Tiếp Theo</label>
             <input type="text" id="deal-next-action" placeholder="VD: Gọi hỏi lại báo giá" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -820,12 +820,12 @@ function ensureDealModal() {
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
           <div class="flex items-center gap-1.5">
-            <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
-            <button type="button" id="btn-deal-hibernate" onclick="hibernateDealFromModal(60)" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold" title="Ngừng nhắc và tự động hẹn mở lại sau 60 ngày">Ngủ đông 60d</button>
+            <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden h-9 inline-flex items-center px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
+            <button type="button" id="btn-deal-hibernate" onclick="hibernateDealFromModal(60)" class="hidden h-9 inline-flex items-center px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold" title="Ngừng nhắc và tự động hẹn mở lại sau 60 ngày">Ngủ đông 60d</button>
           </div>
           <div class="flex items-center gap-2 ml-auto">
-            <button type="button" onclick="closeDealModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Hủy</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-xs">Lưu Thương Vụ</button>
+            <button type="button" onclick="closeDealModal()" class="h-9 inline-flex items-center px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Hủy</button>
+            <button type="submit" class="h-9 inline-flex items-center px-4 rounded-xl border border-transparent bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-xs">Lưu Thương Vụ</button>
           </div>
         </div>
       </form>

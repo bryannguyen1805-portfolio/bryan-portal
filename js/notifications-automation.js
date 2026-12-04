@@ -561,10 +561,10 @@ function ensureNotifPrefsModal() {
   div.className = "hidden fixed inset-0 z-[10001] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4";
   const optsHtml = Object.entries(REMINDER_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   div.innerHTML = `
-    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+    <div class="bg-white w-full max-w-lg rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
         <h3 class="text-sm font-black">Cá Nhân Hóa Nhắc Hẹn &amp; Kênh Thông Báo</h3>
-        <button onclick="document.getElementById('modal-notif-prefs').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
+        <button type="button" onclick="document.getElementById('modal-notif-prefs').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
       </div>
       <form onsubmit="saveNotifPrefsFromModal(event)" class="p-5 space-y-4 text-xs">
         <div>
@@ -575,7 +575,7 @@ function ensureNotifPrefsModal() {
 
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
           <div class="font-bold text-slate-700">Kênh nhận thông báo mặc định của bạn</div>
-          <div class="flex flex-wrap gap-3 font-semibold text-slate-700">
+          <div class="flex items-center gap-3 font-semibold text-slate-700 whitespace-nowrap">
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="prefs-ch-bell" class="accent-teal-600"> 🔔 Icon Chuông</label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="prefs-ch-popup" class="accent-teal-600"> 💻 Pop-up Laptop</label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="prefs-ch-email" class="accent-teal-600"> ✉️ Gửi Email</label>

@@ -1060,7 +1060,7 @@ aside#app-sidebar.sidebar-expanded .sidebar-brand span {
   color: #0F172A !important;
 }
 aside#app-sidebar.sidebar-expanded .sidebar-brand p {
-  color: #64748B !important;
+  color: #475569 !important;
 }
 aside#app-sidebar.sidebar-expanded #sidebar-collapse-btn {
   background-color: rgba(15, 23, 42, 0.06) !important;
@@ -1095,7 +1095,7 @@ aside#app-sidebar.sidebar-expanded .sidebar-user-card button:hover {
   color: #0F172A !important;
 }
 aside#app-sidebar.sidebar-expanded nav > .sidebar-label {
-  color: #64748B !important;
+  color: #475569 !important;
 }
 aside#app-sidebar.sidebar-expanded nav .nav-item {
   border-radius: 9999px !important;
@@ -1403,7 +1403,7 @@ html:not(.theme-dark) main :is(.bg-amber-50, .bg-amber-100, .bg-orange-100) {
   color: #1E293B !important;
 }
 html:not(.theme-dark) main :is(.text-amber-500, .text-amber-600, .text-amber-700, .text-amber-800, .text-blue-600, .text-blue-700, .text-purple-700, .text-indigo-700) {
-  color: #197477 !important;
+  color: #115E59 !important;
 }
 html:not(.theme-dark) main :is(.bg-rose-50, .bg-rose-100) {
   background-color: rgba(220, 38, 38, 0.07) !important;
@@ -1618,7 +1618,7 @@ html:not(.theme-dark) main button.bg-slate-900 {
   }
   html:not(.theme-dark) aside#app-sidebar .sidebar-brand p,
   html:not(.theme-dark) aside#app-sidebar nav > .sidebar-label {
-    color: #525B68 !important;
+    color: #475569 !important;
   }
   html:not(.theme-dark) aside#app-sidebar #sidebar-collapse-btn {
     background-color: rgba(0, 0, 0, 0.06) !important;
@@ -1664,10 +1664,53 @@ html:not(.theme-dark) main button.bg-slate-900 {
     border: 1px solid rgba(0, 0, 0, 0.07) !important;
     border-radius: 9999px !important;
   }
+  html:not(.theme-dark) #btn-reset-demo {
+    background-color: rgba(15, 23, 42, 0.08) !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    color: #1E293B !important;
+  }
 }
 html:not(.theme-dark) #cal-grid-cells > div {
   border-color: rgba(0, 0, 0, 0.06) !important;
 }
 html.theme-dark #cal-grid-cells > div {
   border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* === Global Modal & Form Alignment Normalization (Desktop & Mobile) === */
+div[id^="modal-"] > div {
+  max-height: 90dvh;
+}
+div[id^="modal-"] > div:not(.flex-col) {
+  overflow-y: auto;
+}
+div[id^="modal-"] form .grid:not(.bportal-radio-grid) {
+  align-items: end;
+}
+div[id^="modal-"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+div[id^="modal-"] select {
+  height: 38px !important;
+  min-height: 38px !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+  line-height: 1.4 !important;
+}
+#modal-admin-users form button[type="submit"] {
+  height: 38px;
+}
+.border-transparent {
+  border-color: transparent;
+}
+.min-h-\[38px\] {
+  min-height: 38px;
+}
+.min-w-\[124px\] {
+  min-width: 124px;
+}
+@media (min-width: 768px) {
+  .md\:min-w-\[168px\] {
+    min-width: 168px;
+  }
 }

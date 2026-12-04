@@ -257,9 +257,9 @@ function renderCustomAutomationRules() {
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0 text-xs">
-        <button onclick="testCustomAutomationRule('${r.id}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition">Chạy thử</button>
-        <button onclick="toggleCustomAutomationRule('${r.id}')" class="px-2.5 py-1.5 ${r.enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600'} rounded-xl font-bold transition">${r.enabled ? 'Đang bật' : 'Đang tắt'}</button>
-        <button onclick="deleteCustomAutomationRule('${r.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="Xóa quy tắc">
+        <button type="button" onclick="testCustomAutomationRule('${r.id}')" class="h-7 inline-flex items-center px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-transparent rounded-xl font-bold transition whitespace-nowrap">Chạy thử</button>
+        <button type="button" onclick="toggleCustomAutomationRule('${r.id}')" class="h-7 inline-flex items-center px-2.5 ${r.enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600 border border-transparent'} rounded-xl font-bold transition whitespace-nowrap">${r.enabled ? 'Đang bật' : 'Đang tắt'}</button>
+        <button type="button" onclick="deleteCustomAutomationRule('${r.id}')" class="h-7 w-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg transition" title="Xóa quy tắc">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
         </button>
       </div>

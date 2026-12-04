@@ -560,24 +560,24 @@ function ensureAdminUsersModal() {
           <h3 class="text-sm font-black">Quản Lý & Cấp Tài Khoản Phòng Omni</h3>
           <p class="text-[11px] text-slate-300">Chỉ tài khoản được Admin cấp mới có quyền đăng nhập (người dùng tự đổi PIN sau khi vào)</p>
         </div>
-        <button onclick="document.getElementById('modal-admin-users').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
+        <button type="button" onclick="document.getElementById('modal-admin-users').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
       </div>
       <div class="p-5 space-y-4 overflow-y-auto text-xs">
         <form onsubmit="handleAdminProvisionUser(event)" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-          <div class="sm:col-span-4">
+          <div class="sm:col-span-4 min-w-0">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Email nhân sự *</label>
-            <input id="admin-add-email" type="email" required placeholder="nhanvien@company.com" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
+            <input id="admin-add-email" type="email" required placeholder="nhanvien@company.com" class="w-full h-9 px-2.5 border border-slate-300 rounded-xl outline-none" />
           </div>
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-3 min-w-0">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Họ tên *</label>
-            <input id="admin-add-name" type="text" required placeholder="VD: Minh Anh" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
+            <input id="admin-add-name" type="text" required placeholder="VD: Minh Anh" class="w-full h-9 px-2.5 border border-slate-300 rounded-xl outline-none" />
           </div>
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-3 min-w-0">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Mã PIN khởi tạo</label>
-            <input id="admin-add-pin" type="text" minlength="4" placeholder="Để trống = tự sinh 6 số" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl font-mono outline-none" />
+            <input id="admin-add-pin" type="text" minlength="4" placeholder="Để trống = tự sinh 6 số" class="w-full h-9 px-2.5 border border-slate-300 rounded-xl font-mono outline-none" />
           </div>
-          <div class="sm:col-span-2">
-            <button type="submit" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold">+ Cấp TK</button>
+          <div class="sm:col-span-2 min-w-0">
+            <button type="submit" class="w-full h-9 inline-flex items-center justify-center bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold whitespace-nowrap">+ Cấp TK</button>
           </div>
         </form>
         <div id="admin-users-list" class="space-y-2"></div>
@@ -3114,9 +3114,9 @@ function enableBrowserDeadlineNotifications() {
 function getBrowserNotifButtonHtml() {
   if (typeof Notification === "undefined") return "";
   if (isBrowserNotifEnabled()) {
-    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200/70 text-[10px] font-bold whitespace-nowrap"><i data-lucide="bell-ring" class="w-3 h-3"></i><span>Đang nhắc</span></span>`;
+    return `<span class="h-7 inline-flex items-center gap-1 px-2.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/70 text-[11px] font-bold whitespace-nowrap"><i data-lucide="bell-ring" class="w-3 h-3"></i><span>Đang nhắc</span></span>`;
   }
-  return `<button type="button" onclick="enableBrowserDeadlineNotifications()" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[10px] font-bold transition whitespace-nowrap" title="Nhận thông báo trình duyệt khi có việc tới hạn"><i data-lucide="bell" class="w-3 h-3"></i><span>Bật nhắc</span></button>`;
+  return `<button type="button" onclick="enableBrowserDeadlineNotifications()" class="h-7 inline-flex items-center gap-1 px-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[11px] font-bold transition whitespace-nowrap" title="Nhận thông báo trình duyệt khi có việc tới hạn"><i data-lucide="bell" class="w-3 h-3"></i><span>Bật nhắc</span></button>`;
 }
 
 function renderDashboardDeadlineAlerts() {
@@ -3195,8 +3195,8 @@ function renderDashboardDeadlineAlerts() {
       <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
         ${getBrowserNotifButtonHtml()}
         ${topTask ? `
-        <button onclick="toggleTaskDone('${topTask.id}')" class="px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition whitespace-nowrap">✓ Xong ngay</button>
-        <button onclick="snoozeTaskOneDay('${topTask.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition whitespace-nowrap">+1 ngày</button>
+        <button type="button" onclick="toggleTaskDone('${topTask.id}')" class="h-7 inline-flex items-center px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white border border-transparent text-[11px] font-bold transition whitespace-nowrap">✓ Xong ngay</button>
+        <button type="button" onclick="snoozeTaskOneDay('${topTask.id}')" class="h-7 inline-flex items-center px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-transparent text-[11px] font-bold transition whitespace-nowrap">+1 ngày</button>
         ` : ""}
       </div>
     </div>
@@ -5792,7 +5792,7 @@ function renderTasksList() {
         <div class="flex items-center gap-2 shrink-0">
           <span class="text-[11px] ${overdueDays > 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${t.due_date || ''}${overdueDays > 0 ? ' (Trễ ' + overdueDays + 'd)' : ''}</span>
           <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${t.priority === 'KHẨN CẤP' ? 'bg-rose-100 text-rose-700' : (t.priority === 'CAO' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600')}">${t.priority}</span>
-          <select onchange="updateTaskStage('${t.id}', this.value)" class="text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
+          <select onchange="updateTaskStage('${t.id}', this.value)" class="min-w-[124px] shrink-0 text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
             <option value="STAGE_BACKLOG" ${t.stage === 'STAGE_BACKLOG' ? 'selected' : ''}>1. Chuẩn bị</option>
             <option value="STAGE_TODO" ${(!t.stage || t.stage === 'STAGE_TODO') ? 'selected' : ''}>2. Cần làm</option>
             <option value="STAGE_DOING" ${t.stage === 'STAGE_DOING' ? 'selected' : ''}>3. Đang làm</option>
@@ -5944,7 +5944,7 @@ function renderTasksCards() {
             ${isDone ? '<span class="text-[10px] text-emerald-600 font-bold block">✓ Đã hoàn tất</span>' : ''}
           </div>
 
-          <select onchange="updateTaskStage('${t.id}', this.value)" class="text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
+          <select onchange="updateTaskStage('${t.id}', this.value)" class="min-w-[124px] shrink-0 text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
             <option value="STAGE_BACKLOG" ${t.stage === 'STAGE_BACKLOG' ? 'selected' : ''}>1. Chuẩn bị</option>
             <option value="STAGE_TODO" ${(!t.stage || t.stage === 'STAGE_TODO') ? 'selected' : ''}>2. Cần làm</option>
             <option value="STAGE_DOING" ${t.stage === 'STAGE_DOING' ? 'selected' : ''}>3. Đang làm</option>
@@ -6645,11 +6645,11 @@ function ensureOnboardingEmailModal() {
           <h3 id="email-modal-title" class="text-sm font-black">Soạn Thư Điều Phối Tự Động</h3>
           <p id="email-modal-tkpy" class="text-[11px] text-teal-300 font-mono mt-0.5"></p>
         </div>
-        <button onclick="closeOnboardingEmailModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition">✕</button>
+        <button type="button" onclick="closeOnboardingEmailModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition">✕</button>
       </div>
 
       <div class="p-5 space-y-3 overflow-y-auto text-xs">
-        <div id="email-var-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div id="email-var-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end p-3 rounded-xl bg-slate-50 border border-slate-200">
           <div>
             <label class="block text-[10px] font-bold text-slate-500 mb-1">Mã đối tác (In hoa)</label>
             <input id="email-var-code" oninput="refreshOnboardingEmailPreview()" type="text" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold uppercase outline-none focus:border-teal-500" />
@@ -6670,16 +6670,16 @@ function ensureOnboardingEmailModal() {
 
         <div class="space-y-2">
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="font-bold text-slate-500 w-16 shrink-0">Người nhận:</span>
-            <input id="email-field-to" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
+            <span class="font-bold text-slate-500 w-20 whitespace-nowrap shrink-0">Người nhận:</span>
+            <input id="email-field-to" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
           </div>
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="font-bold text-slate-500 w-16 shrink-0">Đồng gửi:</span>
-            <input id="email-field-cc" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
+            <span class="font-bold text-slate-500 w-20 whitespace-nowrap shrink-0">Đồng gửi:</span>
+            <input id="email-field-cc" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
           </div>
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="font-bold text-slate-500 w-16 shrink-0">Tiêu đề:</span>
-            <input id="email-field-subject" type="text" class="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none focus:border-teal-500" />
+            <span class="font-bold text-slate-500 w-20 whitespace-nowrap shrink-0">Tiêu đề:</span>
+            <input id="email-field-subject" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none focus:border-teal-500" />
           </div>
         </div>
 
@@ -6722,8 +6722,8 @@ function openOnboardingEmailModal(obId, stepNo, stepKey) {
   if (acqWrap) acqWrap.classList.toggle("hidden", resolvedKey !== "BM03_POS");
   if (varGrid) {
     varGrid.className = resolvedKey === "BM03_POS"
-      ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200"
-      : "grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200";
+      ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end p-3 rounded-xl bg-slate-50 border border-slate-200"
+      : "grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end p-3 rounded-xl bg-slate-50 border border-slate-200";
   }
 
   refreshOnboardingEmailPreview();
@@ -9890,10 +9890,10 @@ function ensureNotifPrefsModal() {
   div.className = "hidden fixed inset-0 z-[10001] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4";
   const optsHtml = Object.entries(REMINDER_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   div.innerHTML = `
-    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+    <div class="bg-white w-full max-w-lg rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
         <h3 class="text-sm font-black">Cá Nhân Hóa Nhắc Hẹn &amp; Kênh Thông Báo</h3>
-        <button onclick="document.getElementById('modal-notif-prefs').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
+        <button type="button" onclick="document.getElementById('modal-notif-prefs').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
       </div>
       <form onsubmit="saveNotifPrefsFromModal(event)" class="p-5 space-y-4 text-xs">
         <div>
@@ -9904,7 +9904,7 @@ function ensureNotifPrefsModal() {
 
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
           <div class="font-bold text-slate-700">Kênh nhận thông báo mặc định của bạn</div>
-          <div class="flex flex-wrap gap-3 font-semibold text-slate-700">
+          <div class="flex items-center gap-3 font-semibold text-slate-700 whitespace-nowrap">
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="prefs-ch-bell" class="accent-teal-600"> 🔔 Icon Chuông</label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="prefs-ch-popup" class="accent-teal-600"> 💻 Pop-up Laptop</label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="prefs-ch-email" class="accent-teal-600"> ✉️ Gửi Email</label>
@@ -10353,9 +10353,9 @@ function renderCustomAutomationRules() {
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0 text-xs">
-        <button onclick="testCustomAutomationRule('${r.id}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition">Chạy thử</button>
-        <button onclick="toggleCustomAutomationRule('${r.id}')" class="px-2.5 py-1.5 ${r.enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600'} rounded-xl font-bold transition">${r.enabled ? 'Đang bật' : 'Đang tắt'}</button>
-        <button onclick="deleteCustomAutomationRule('${r.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="Xóa quy tắc">
+        <button type="button" onclick="testCustomAutomationRule('${r.id}')" class="h-7 inline-flex items-center px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-transparent rounded-xl font-bold transition whitespace-nowrap">Chạy thử</button>
+        <button type="button" onclick="toggleCustomAutomationRule('${r.id}')" class="h-7 inline-flex items-center px-2.5 ${r.enabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600 border border-transparent'} rounded-xl font-bold transition whitespace-nowrap">${r.enabled ? 'Đang bật' : 'Đang tắt'}</button>
+        <button type="button" onclick="deleteCustomAutomationRule('${r.id}')" class="h-7 w-7 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg transition" title="Xóa quy tắc">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
         </button>
       </div>
@@ -13174,16 +13174,16 @@ function renderPipelineView() {
 
               ${deal.next_action || followupBadge ? `
                 <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
-                  ${deal.next_action ? `<span class="text-[10px] font-semibold text-slate-700 truncate max-w-[170px]" title="${deal.next_action}">→ ${deal.next_action}</span>` : "<span></span>"}
+                  ${deal.next_action ? `<span class="text-[10px] font-semibold text-slate-700 min-w-0 truncate flex-1" title="${deal.next_action}">→ ${deal.next_action}</span>` : "<span></span>"}
                   ${followupBadge}
                 </div>
               ` : ""}
 
               ${latestNote ? `<div class="p-2 rounded-lg bg-slate-50 border border-slate-100 text-[10px] text-slate-600 leading-relaxed">${latestNote}</div>` : ""}
 
-              <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-1 text-[10px]">
-                <span class="font-bold text-teal-700 truncate">${deal.expected_gmv || "Chưa ước tính"}</span>
-                <div class="flex items-center gap-1 shrink-0">
+              <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                <span class="font-bold text-teal-700 shrink-0 whitespace-nowrap">${deal.expected_gmv || "Chưa ước tính"}</span>
+                <div class="flex items-center gap-1 shrink-0 ml-auto">
                   ${prevStage ? `<button type="button" onclick="moveDealStage('${deal.id}', '${prevStage}')" title="Lùi lại 1 bước" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">←</button>` : ""}
                   ${nextStage ? `<button type="button" onclick="moveDealStage('${deal.id}', '${nextStage}')" title="Chuyển sang bước tiếp theo" class="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold">→</button>` : ""}
                   <button type="button" onclick="openZaloOutreachForDeal('${deal.id}')" title="Soạn tin nhắn Zalo chào khách" class="px-1.5 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold">Zalo</button>
@@ -13744,7 +13744,7 @@ function ensureDealModal() {
       </div>
       <form onsubmit="handleSaveDeal(event)" class="space-y-3 text-xs">
         <input type="hidden" id="deal-id-hidden" value="">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-brand" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu / Chuỗi *</label>
             <input type="text" id="deal-brand" required placeholder="VD: Katinat Saigon Kafe" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
@@ -13758,7 +13758,7 @@ function ensureDealModal() {
           <label for="deal-legal-name" class="block font-bold text-slate-700 mb-1">Tên Pháp Nhân (Công Ty Trên GPKD)</label>
           <input type="text" id="deal-legal-name" placeholder="VD: CÔNG TY CỔ PHẦN CAFÉ KATINAT" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-contact" class="block font-bold text-slate-700 mb-1">Người Liên Hệ</label>
             <input type="text" id="deal-contact" placeholder="VD: Anh Minh" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -13772,7 +13772,7 @@ function ensureDealModal() {
           <label for="deal-model" class="block font-bold text-slate-700 mb-1">Nhu Cầu / Mô Hình Đề Xuất</label>
           <input type="text" id="deal-model" placeholder="VD: SmartPOS + Đối soát T+1" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-gmv" class="block font-bold text-slate-700 mb-1">Quy Mô Dự Kiến</label>
             <input type="text" id="deal-gmv" placeholder="VD: ~300M GMV/tháng" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -13787,7 +13787,7 @@ function ensureDealModal() {
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label for="deal-next-action" class="block font-bold text-slate-700 mb-1">Việc Cần Làm Tiếp Theo</label>
             <input type="text" id="deal-next-action" placeholder="VD: Gọi hỏi lại báo giá" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -13810,12 +13810,12 @@ function ensureDealModal() {
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
           <div class="flex items-center gap-1.5">
-            <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
-            <button type="button" id="btn-deal-hibernate" onclick="hibernateDealFromModal(60)" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold" title="Ngừng nhắc và tự động hẹn mở lại sau 60 ngày">Ngủ đông 60d</button>
+            <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden h-9 inline-flex items-center px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
+            <button type="button" id="btn-deal-hibernate" onclick="hibernateDealFromModal(60)" class="hidden h-9 inline-flex items-center px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold" title="Ngừng nhắc và tự động hẹn mở lại sau 60 ngày">Ngủ đông 60d</button>
           </div>
           <div class="flex items-center gap-2 ml-auto">
-            <button type="button" onclick="closeDealModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Hủy</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-xs">Lưu Thương Vụ</button>
+            <button type="button" onclick="closeDealModal()" class="h-9 inline-flex items-center px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Hủy</button>
+            <button type="submit" class="h-9 inline-flex items-center px-4 rounded-xl border border-transparent bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-xs">Lưu Thương Vụ</button>
           </div>
         </div>
       </form>
@@ -14348,18 +14348,18 @@ function ensureZaloOutreachModal() {
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end text-xs">
+        <div class="min-w-0">
           <label for="zalo-brand-input" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu</label>
-          <input type="text" id="zalo-brand-input" oninput="refreshZaloOutreachDrafts()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
+          <input type="text" id="zalo-brand-input" oninput="refreshZaloOutreachDrafts()" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
         </div>
-        <div>
+        <div class="min-w-0">
           <label for="zalo-phone-input" class="block font-bold text-slate-700 mb-1">Số Zalo / SĐT</label>
-          <input type="text" id="zalo-phone-input" placeholder="0909..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
+          <input type="text" id="zalo-phone-input" placeholder="0909..." class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
         </div>
-        <div>
-          <label for="zalo-industry-select" class="block font-bold text-slate-700 mb-1">Nhóm Ngành (Tự nhận diện)</label>
-          <select id="zalo-industry-select" onchange="refreshZaloOutreachDrafts()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
+        <div class="min-w-0">
+          <label for="zalo-industry-select" class="block font-bold text-slate-700 mb-1">Nhóm Ngành</label>
+          <select id="zalo-industry-select" onchange="refreshZaloOutreachDrafts()" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
             ${optionsHtml}
           </select>
         </div>

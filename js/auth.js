@@ -558,24 +558,24 @@ function ensureAdminUsersModal() {
           <h3 class="text-sm font-black">Quản Lý & Cấp Tài Khoản Phòng Omni</h3>
           <p class="text-[11px] text-slate-300">Chỉ tài khoản được Admin cấp mới có quyền đăng nhập (người dùng tự đổi PIN sau khi vào)</p>
         </div>
-        <button onclick="document.getElementById('modal-admin-users').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
+        <button type="button" onclick="document.getElementById('modal-admin-users').classList.add('hidden')" class="text-slate-300 hover:text-white text-sm">✕</button>
       </div>
       <div class="p-5 space-y-4 overflow-y-auto text-xs">
         <form onsubmit="handleAdminProvisionUser(event)" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-          <div class="sm:col-span-4">
+          <div class="sm:col-span-4 min-w-0">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Email nhân sự *</label>
-            <input id="admin-add-email" type="email" required placeholder="nhanvien@company.com" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
+            <input id="admin-add-email" type="email" required placeholder="nhanvien@company.com" class="w-full h-9 px-2.5 border border-slate-300 rounded-xl outline-none" />
           </div>
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-3 min-w-0">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Họ tên *</label>
-            <input id="admin-add-name" type="text" required placeholder="VD: Minh Anh" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl outline-none" />
+            <input id="admin-add-name" type="text" required placeholder="VD: Minh Anh" class="w-full h-9 px-2.5 border border-slate-300 rounded-xl outline-none" />
           </div>
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-3 min-w-0">
             <label class="block text-[10px] font-bold text-slate-600 mb-1">Mã PIN khởi tạo</label>
-            <input id="admin-add-pin" type="text" minlength="4" placeholder="Để trống = tự sinh 6 số" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl font-mono outline-none" />
+            <input id="admin-add-pin" type="text" minlength="4" placeholder="Để trống = tự sinh 6 số" class="w-full h-9 px-2.5 border border-slate-300 rounded-xl font-mono outline-none" />
           </div>
-          <div class="sm:col-span-2">
-            <button type="submit" class="w-full py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold">+ Cấp TK</button>
+          <div class="sm:col-span-2 min-w-0">
+            <button type="submit" class="w-full h-9 inline-flex items-center justify-center bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold whitespace-nowrap">+ Cấp TK</button>
           </div>
         </form>
         <div id="admin-users-list" class="space-y-2"></div>

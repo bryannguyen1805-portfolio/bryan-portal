@@ -193,11 +193,11 @@ function ensureOnboardingEmailModal() {
           <h3 id="email-modal-title" class="text-sm font-black">Soạn Thư Điều Phối Tự Động</h3>
           <p id="email-modal-tkpy" class="text-[11px] text-teal-300 font-mono mt-0.5"></p>
         </div>
-        <button onclick="closeOnboardingEmailModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition">✕</button>
+        <button type="button" onclick="closeOnboardingEmailModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition">✕</button>
       </div>
 
       <div class="p-5 space-y-3 overflow-y-auto text-xs">
-        <div id="email-var-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div id="email-var-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end p-3 rounded-xl bg-slate-50 border border-slate-200">
           <div>
             <label class="block text-[10px] font-bold text-slate-500 mb-1">Mã đối tác (In hoa)</label>
             <input id="email-var-code" oninput="refreshOnboardingEmailPreview()" type="text" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-bold uppercase outline-none focus:border-teal-500" />
@@ -218,16 +218,16 @@ function ensureOnboardingEmailModal() {
 
         <div class="space-y-2">
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="font-bold text-slate-500 w-16 shrink-0">Người nhận:</span>
-            <input id="email-field-to" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
+            <span class="font-bold text-slate-500 w-20 whitespace-nowrap shrink-0">Người nhận:</span>
+            <input id="email-field-to" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
           </div>
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="font-bold text-slate-500 w-16 shrink-0">Đồng gửi:</span>
-            <input id="email-field-cc" type="text" class="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
+            <span class="font-bold text-slate-500 w-20 whitespace-nowrap shrink-0">Đồng gửi:</span>
+            <input id="email-field-cc" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 outline-none" />
           </div>
           <div class="flex items-center gap-2 text-[11px]">
-            <span class="font-bold text-slate-500 w-16 shrink-0">Tiêu đề:</span>
-            <input id="email-field-subject" type="text" class="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none focus:border-teal-500" />
+            <span class="font-bold text-slate-500 w-20 whitespace-nowrap shrink-0">Tiêu đề:</span>
+            <input id="email-field-subject" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-slate-900 outline-none focus:border-teal-500" />
           </div>
         </div>
 
@@ -270,8 +270,8 @@ function openOnboardingEmailModal(obId, stepNo, stepKey) {
   if (acqWrap) acqWrap.classList.toggle("hidden", resolvedKey !== "BM03_POS");
   if (varGrid) {
     varGrid.className = resolvedKey === "BM03_POS"
-      ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200"
-      : "grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200";
+      ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end p-3 rounded-xl bg-slate-50 border border-slate-200"
+      : "grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end p-3 rounded-xl bg-slate-50 border border-slate-200";
   }
 
   refreshOnboardingEmailPreview();

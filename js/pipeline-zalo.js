@@ -117,18 +117,18 @@ function ensureZaloOutreachModal() {
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end text-xs">
+        <div class="min-w-0">
           <label for="zalo-brand-input" class="block font-bold text-slate-700 mb-1">Tên Thương Hiệu</label>
-          <input type="text" id="zalo-brand-input" oninput="refreshZaloOutreachDrafts()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
+          <input type="text" id="zalo-brand-input" oninput="refreshZaloOutreachDrafts()" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
         </div>
-        <div>
+        <div class="min-w-0">
           <label for="zalo-phone-input" class="block font-bold text-slate-700 mb-1">Số Zalo / SĐT</label>
-          <input type="text" id="zalo-phone-input" placeholder="0909..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
+          <input type="text" id="zalo-phone-input" placeholder="0909..." class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 font-semibold">
         </div>
-        <div>
-          <label for="zalo-industry-select" class="block font-bold text-slate-700 mb-1">Nhóm Ngành (Tự nhận diện)</label>
-          <select id="zalo-industry-select" onchange="refreshZaloOutreachDrafts()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
+        <div class="min-w-0">
+          <label for="zalo-industry-select" class="block font-bold text-slate-700 mb-1">Nhóm Ngành</label>
+          <select id="zalo-industry-select" onchange="refreshZaloOutreachDrafts()" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
             ${optionsHtml}
           </select>
         </div>

@@ -1105,7 +1105,7 @@ aside#app-sidebar.sidebar-expanded .sidebar-brand span {
   color: #0F172A !important;
 }
 aside#app-sidebar.sidebar-expanded .sidebar-brand p {
-  color: #64748B !important;
+  color: #475569 !important;
 }
 aside#app-sidebar.sidebar-expanded #sidebar-collapse-btn {
   background-color: rgba(15, 23, 42, 0.06) !important;
@@ -1140,7 +1140,7 @@ aside#app-sidebar.sidebar-expanded .sidebar-user-card button:hover {
   color: #0F172A !important;
 }
 aside#app-sidebar.sidebar-expanded nav > .sidebar-label {
-  color: #64748B !important;
+  color: #475569 !important;
 }
 aside#app-sidebar.sidebar-expanded nav .nav-item {
   border-radius: 9999px !important;
@@ -1448,7 +1448,7 @@ html:not(.theme-dark) main :is(.bg-amber-50, .bg-amber-100, .bg-orange-100) {
   color: #1E293B !important;
 }
 html:not(.theme-dark) main :is(.text-amber-500, .text-amber-600, .text-amber-700, .text-amber-800, .text-blue-600, .text-blue-700, .text-purple-700, .text-indigo-700) {
-  color: #197477 !important;
+  color: #115E59 !important;
 }
 html:not(.theme-dark) main :is(.bg-rose-50, .bg-rose-100) {
   background-color: rgba(220, 38, 38, 0.07) !important;
@@ -1663,7 +1663,7 @@ html:not(.theme-dark) main button.bg-slate-900 {
   }
   html:not(.theme-dark) aside#app-sidebar .sidebar-brand p,
   html:not(.theme-dark) aside#app-sidebar nav > .sidebar-label {
-    color: #525B68 !important;
+    color: #475569 !important;
   }
   html:not(.theme-dark) aside#app-sidebar #sidebar-collapse-btn {
     background-color: rgba(0, 0, 0, 0.06) !important;
@@ -1709,12 +1709,53 @@ html:not(.theme-dark) main button.bg-slate-900 {
     border: 1px solid rgba(0, 0, 0, 0.07) !important;
     border-radius: 9999px !important;
   }
+  html:not(.theme-dark) #btn-reset-demo {
+    background-color: rgba(15, 23, 42, 0.08) !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    color: #1E293B !important;
+  }
 }
 html:not(.theme-dark) #cal-grid-cells > div {
   border-color: rgba(0, 0, 0, 0.06) !important;
 }
 html.theme-dark #cal-grid-cells > div {
   border-color: rgba(255, 255, 255, 0.06) !important;
+}
+div[id^="modal-"] > div {
+  max-height: 90dvh;
+}
+div[id^="modal-"] > div:not(.flex-col) {
+  overflow-y: auto;
+}
+div[id^="modal-"] form .grid:not(.bportal-radio-grid) {
+  align-items: end;
+}
+div[id^="modal-"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+div[id^="modal-"] select {
+  height: 38px !important;
+  min-height: 38px !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+  line-height: 1.4 !important;
+}
+#modal-admin-users form button[type="submit"] {
+  height: 38px;
+}
+.border-transparent {
+  border-color: transparent;
+}
+.min-h-\[38px\] {
+  min-height: 38px;
+}
+.min-w-\[124px\] {
+  min-width: 124px;
+}
+@media (min-width: 768px) {
+  .md\:min-w-\[168px\] {
+    min-width: 168px;
+  }
 }</style>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <script>
@@ -1956,14 +1997,14 @@ html.theme-dark #cal-grid-cells > div {
           <form id="local-path-add-form" onsubmit="handleSaveCustomLocalPath(event)" class="hidden mx-3 mb-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
             <input id="custom-path-name" type="text" required placeholder="Tên gợi nhớ (VD: File đối soát tuần)" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
             <input id="custom-path-value" type="text" required placeholder="Đường dẫn (VD: \\\\server\\Reports)" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono outline-none" />
-            <div class="grid grid-cols-2 gap-1.5">
-              <select id="custom-path-group" class="px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold outline-none">
+            <div class="grid grid-cols-2 gap-1.5 items-center">
+              <select id="custom-path-group" class="w-full min-w-0 h-8 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold outline-none">
                 <option value="Hợp đồng & BM">Hợp đồng &amp; BM</option>
                 <option value="Sản phẩm & Phí">Sản phẩm &amp; Phí</option>
                 <option value="Báo cáo (Report)">Báo cáo (Report)</option>
                 <option value="Dự án">Dự án</option>
               </select>
-              <input id="custom-path-pass" type="text" placeholder="Mật khẩu (nếu có)" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
+              <input id="custom-path-pass" type="text" placeholder="Mật khẩu (nếu có)" class="w-full min-w-0 h-8 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
             </div>
             <div class="flex items-center gap-2">
               <input id="custom-path-note" type="text" placeholder="Ghi chú ngắn (tùy chọn)" class="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none" />
@@ -2306,15 +2347,15 @@ html.theme-dark #cal-grid-cells > div {
         <div class="bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0" id="merchant-pills-bar"></div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button onclick="copyWeeklyProgressReport()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 whitespace-nowrap shrink-0" title="Sao chép báo cáo tiến độ tuần gửi Quản lý">
+            <button type="button" onclick="copyWeeklyProgressReport()" class="h-8 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition inline-flex items-center space-x-1.5 whitespace-nowrap shrink-0" title="Sao chép báo cáo tiến độ tuần gửi Quản lý">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
               <span>Báo cáo tuần</span>
             </button>
-            <button onclick="navigateTo('ONBOARDING'); openNewOnboardingModal();" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs whitespace-nowrap shrink-0" title="Khởi tạo quy trình triển khai mới 15-19 bước">
+            <button type="button" onclick="navigateTo('ONBOARDING'); openNewOnboardingModal();" class="h-8 px-3 bg-teal-600 hover:bg-teal-700 text-white border border-transparent rounded-xl text-xs font-bold transition inline-flex items-center space-x-1.5 shadow-xs whitespace-nowrap shrink-0" title="Khởi tạo quy trình triển khai mới 15-19 bước">
               <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
               <span>+ Triển khai mới</span>
             </button>
-            <button onclick="openNewMerchantModal()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5 whitespace-nowrap shrink-0" title="Thêm nhanh chuỗi đã vận hành">
+            <button type="button" onclick="openNewMerchantModal()" class="h-8 px-3 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-xl text-xs font-semibold transition inline-flex items-center space-x-1.5 whitespace-nowrap shrink-0" title="Thêm nhanh chuỗi đã vận hành">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>Chuỗi đang chạy</span>
             </button>
@@ -2445,7 +2486,7 @@ html.theme-dark #cal-grid-cells > div {
               <button onclick="filterTasksByType('PERSONAL')" id="filter-type-PERSONAL" class="px-3 py-1 text-xs font-bold rounded-lg bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 shrink-0 whitespace-nowrap">👤 Cá Nhân</button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:flex items-center gap-2 text-xs w-full md:w-auto">
+            <div class="grid grid-cols-1 sm:grid-cols-3 md:flex items-center gap-2 text-xs w-full md:w-auto">
               <select id="filter-task-merchant" onchange="renderTasksMainView()" class="w-full md:max-w-[190px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none">
                 <option value="ALL">Tất cả chuỗi đối tác</option>
               </select>
@@ -2455,7 +2496,7 @@ html.theme-dark #cal-grid-cells > div {
                 <option value="CAO">Ưu tiên Cao</option>
                 <option value="TRUNG BÌNH">Trung bình</option>
               </select>
-              <select id="filter-task-ball" onchange="renderTasksMainView()" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none">
+              <select id="filter-task-ball" onchange="renderTasksMainView()" class="w-full md:min-w-[168px] bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none">
                 <option value="ALL">Tất cả bên giữ bóng</option>
                 <option value="INTERNAL">Nội bộ xử lý</option>
                 <option value="PARTNER">Chờ Đối tác</option>
@@ -2771,14 +2812,14 @@ html.theme-dark #cal-grid-cells > div {
             <button type="button" onclick="toggleAddMccForm()" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shrink-0">+ Thêm MCC mới</button>
           </div>
 
-          <form id="mcc-add-form" onsubmit="handleSaveCustomMcc(event)" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
-            <input id="mcc-new-code" type="text" required maxlength="4" placeholder="Mã MCC 4 số (VD: 5733)" class="px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono font-bold outline-none" />
-            <input id="mcc-new-name" type="text" placeholder="Tên MCC tiếng Anh" class="px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
-            <input id="mcc-new-company" type="text" placeholder="Tên công ty mẫu" class="px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
-            <input id="mcc-new-sector" type="text" placeholder="Lĩnh vực (VD: Mua bán hàng hóa)" class="px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
-            <input id="mcc-new-desc" type="text" required placeholder="Mô tả chi tiết..." class="px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none min-w-0" />
-            <div class="flex gap-2">
-              <input id="mcc-new-precedent" type="text" placeholder="Tiền lệ / Lưu ý hồ sơ..." class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none min-w-0" />
+          <form id="mcc-add-form" onsubmit="handleSaveCustomMcc(event)" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs items-center">
+            <input id="mcc-new-code" type="text" required maxlength="4" placeholder="Mã MCC 4 số (VD: 5733)" class="w-full min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono font-bold outline-none" />
+            <input id="mcc-new-name" type="text" placeholder="Tên MCC tiếng Anh" class="w-full min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
+            <input id="mcc-new-company" type="text" placeholder="Tên công ty mẫu" class="w-full min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
+            <input id="mcc-new-sector" type="text" placeholder="Lĩnh vực (VD: Mua bán hàng hóa)" class="w-full min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
+            <input id="mcc-new-desc" type="text" required placeholder="Mô tả chi tiết..." class="w-full min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
+            <div class="w-full min-w-0 flex gap-2 items-center">
+              <input id="mcc-new-precedent" type="text" placeholder="Tiền lệ / Lưu ý hồ sơ..." class="flex-1 w-full min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none" />
               <button type="submit" class="px-3 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold shrink-0">Lưu</button>
             </div>
           </form>
@@ -2858,7 +2899,7 @@ html.theme-dark #cal-grid-cells > div {
 
           <!-- TAB 2: NÉN ẢNH -->
           <div id="ft-panel-IMAGE" class="hidden space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs">
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Chất lượng nén</label>
                 <select id="ft-img-quality" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-semibold outline-none">
@@ -2921,7 +2962,7 @@ html.theme-dark #cal-grid-cells > div {
             <div id="ft-vec-status" class="hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-800"></div>
 
             <div id="ft-vec-workspace" class="hidden space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs items-center">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 text-xs items-end">
                 <div>
                   <label class="block font-bold text-slate-700 mb-1">Chế độ chuyển đổi</label>
                   <select id="ft-vec-mode" onchange="retraceLogoVector()" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-semibold outline-none">
@@ -2948,7 +2989,7 @@ html.theme-dark #cal-grid-cells > div {
                     <option value="2">Làm mượt nét cong</option>
                   </select>
                 </div>
-                <div class="space-y-1.5 pt-2 sm:pt-4">
+                <div class="space-y-1.5">
                   <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
                     <input id="ft-vec-strip-white" type="checkbox" onchange="retraceLogoVector()" class="w-4 h-4 accent-teal-600 rounded" />
                     <span>Xóa nền trắng</span>
@@ -3013,17 +3054,17 @@ html.theme-dark #cal-grid-cells > div {
 
   <!-- Modal: Thêm / Sửa Task -->
   <div id="modal-task" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900" id="modal-task-title-text">Tạo Đầu Việc Mới</h3>
-        <button onclick="closeTaskModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeTaskModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleSaveTask(event)" class="space-y-4 text-xs">
         <input type="hidden" id="task-id-hidden" value="">
         <div>
           <label class="block font-bold text-slate-700 mb-1">Loại Đầu Việc *</label>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="bportal-radio-grid grid grid-cols-3 gap-2">
             <label class="flex items-center space-x-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50">
               <input type="radio" name="modal-task-type" value="COMMERCIAL" checked class="text-teal-600">
               <span class="font-bold text-slate-700 text-[11px]">📋 Thương Mại</span>
@@ -3051,23 +3092,23 @@ html.theme-dark #cal-grid-cells > div {
           </select>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Người Phụ Trách (PIC)</label>
-            <input type="text" id="task-pic-input" value="Bryan" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="min-w-0">
+            <label class="block font-bold text-slate-700 mb-1">Phụ Trách (PIC)</label>
+            <input type="text" id="task-pic-input" value="Bryan" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Bên Giữ Bóng</label>
-            <select id="task-ball-select" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
+            <select id="task-ball-select" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
               <option value="INTERNAL">Nội bộ</option>
               <option value="PARTNER">Chờ Đối tác</option>
               <option value="BANK">Chờ Ngân hàng</option>
               <option value="DEVOPS">Chờ DevOps / Core</option>
             </select>
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Độ Ưu Tiên</label>
-            <select id="task-priority-select" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
+            <select id="task-priority-select" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
               <option value="TRUNG BÌNH">Trung Bình</option>
               <option value="CAO">Ưu Tiên Cao</option>
               <option value="KHẨN CẤP">Khẩn Cấp (SLA)</option>
@@ -3087,7 +3128,7 @@ html.theme-dark #cal-grid-cells > div {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
           <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Hạn Chót (Due Date)</label>
             <input type="date" id="task-due-date-input" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -3102,10 +3143,10 @@ html.theme-dark #cal-grid-cells > div {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-          <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Nhắc hẹn</label>
-            <select id="task-reminder-select" class="w-full p-2 bg-white border border-slate-300 rounded-xl outline-none text-xs font-semibold">
+            <select id="task-reminder-select" class="w-full min-w-0 p-2 bg-white border border-slate-300 rounded-xl outline-none text-xs font-semibold">
               <option value="none">Không có</option>
               <option value="0">Vào lúc đến hạn</option>
               <option value="5">Trước 5 phút</option>
@@ -3119,9 +3160,9 @@ html.theme-dark #cal-grid-cells > div {
               <option value="10080">Trước 1 tuần</option>
             </select>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1.5">Kênh nhận nhắc hẹn</label>
-            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-700">
+          <div class="min-w-0">
+            <label class="block font-bold text-slate-700 mb-1">Kênh nhận nhắc hẹn</label>
+            <div class="flex items-center gap-3 min-h-[38px] whitespace-nowrap text-[11px] font-semibold text-slate-700">
               <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="task-ch-bell" checked class="accent-teal-600 rounded"> 🔔 Chuông</label>
               <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="task-ch-popup" checked class="accent-teal-600 rounded"> 💻 Pop-up</label>
               <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="task-ch-email" checked class="accent-teal-600 rounded"> ✉️ Email</label>
@@ -3142,7 +3183,7 @@ html.theme-dark #cal-grid-cells > div {
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900" id="modal-proj-title-text">Thêm Dự Án Phối Hợp Kỹ Thuật</h3>
-        <button onclick="closeProjectModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeProjectModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleSaveProject(event)" class="space-y-4 text-xs">
@@ -3159,7 +3200,7 @@ html.theme-dark #cal-grid-cells > div {
           <input type="text" id="proj-title-input" required placeholder="VD: Smart POS Tích Hợp VietQR Động Quầy Thu Ngân..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white outline-none">
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Giai Đoạn Cột Mốc</label>
             <select id="proj-stage-select" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -3212,7 +3253,7 @@ html.theme-dark #cal-grid-cells > div {
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900" id="modal-stk-title-text">Thêm Nhân Sự Stakeholder</h3>
-        <button onclick="closeStakeholderModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeStakeholderModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleSaveStakeholder(event)" class="space-y-4 text-xs">
@@ -3263,7 +3304,7 @@ html.theme-dark #cal-grid-cells > div {
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900" id="modal-folder-title-text">Thêm Thư Mục / Tài Nguyên Máy Tính</h3>
-        <button onclick="closeFolderModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeFolderModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleSaveFolder(event)" class="space-y-4 text-xs">
@@ -3296,14 +3337,14 @@ html.theme-dark #cal-grid-cells > div {
 
   <!-- Modal: Thêm Merchant Mới -->
   <div id="modal-new-merchant" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900">Thêm Chuỗi Đối Tác Mới (Đã Ký Hợp Đồng)</h3>
-        <button onclick="closeNewMerchantModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeNewMerchantModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleSaveNewMerchant(event)" class="space-y-4 text-xs">
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Tên Chuỗi / Thương Hiệu *</label>
             <input type="text" id="merchant-name" required placeholder="VD: Katinat Saigon Kafe" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none">
@@ -3313,7 +3354,7 @@ html.theme-dark #cal-grid-cells > div {
             <input type="text" id="merchant-alias" required placeholder="@katinat" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none">
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Mã Số Thuế (MST)</label>
             <input type="text" id="merchant-tax-code" placeholder="VD: 0312345678" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-mono">
@@ -3323,7 +3364,7 @@ html.theme-dark #cal-grid-cells > div {
             <input type="text" id="merchant-industry" placeholder="VD: Chuỗi F&B 80+ Cửa Hàng" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Doanh Số Kỳ Vọng (GMV)</label>
+            <label class="block font-bold text-slate-700 mb-1">Doanh Số (GMV)</label>
             <input type="text" id="merchant-gmv" placeholder="VD: ~500M GMV/tháng" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
           </div>
         </div>
@@ -3369,7 +3410,7 @@ html.theme-dark #cal-grid-cells > div {
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900">Cấu Hình Kết Nối Google Sheets API</h3>
-        <button onclick="closeApiConfigModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeApiConfigModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <div class="space-y-4 text-xs">
@@ -3401,7 +3442,7 @@ html.theme-dark #cal-grid-cells > div {
 
   <!-- Modal: Khởi Tạo Quy Trình Đối Tác Mới -->
   <div id="modal-new-onboarding" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <div class="flex items-center space-x-2">
           <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
@@ -3409,7 +3450,7 @@ html.theme-dark #cal-grid-cells > div {
           </div>
           <h3 class="text-base font-bold text-slate-900">Khởi Tạo Quy Trình Đối Tác Mới</h3>
         </div>
-        <button onclick="closeNewOnboardingModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeNewOnboardingModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleCreateOnboarding(event)" class="space-y-3.5 text-xs">
@@ -3488,23 +3529,23 @@ html.theme-dark #cal-grid-cells > div {
           <div id="ob-industry-preview" class="hidden mt-2"></div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Kênh Triển Khai *</label>
-            <select id="ob-channel-type" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-bold text-slate-800">
-              <option value="POS">1. POS (Tự động sinh 15 bước chuẩn)</option>
-              <option value="POS_PAYLINK">2. POS & Paylink (Tự động sinh 18 bước chuẩn)</option>
-              <option value="POS_PGW">3. POS & PGW (Tự động sinh 18 bước chuẩn)</option>
-              <option value="PGW">4. PGW (Tự động sinh 19 bước chuẩn)</option>
+            <select id="ob-channel-type" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-bold text-slate-800">
+              <option value="POS">1. POS (15 bước chuẩn)</option>
+              <option value="POS_PAYLINK">2. POS & Paylink (18 bước chuẩn)</option>
+              <option value="POS_PGW">3. POS & PGW (18 bước chuẩn)</option>
+              <option value="PGW">4. PGW (19 bước chuẩn)</option>
             </select>
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Người Liên Hệ (Chào Mail)</label>
             <input 
               type="text" 
               id="ob-contact-name" 
               placeholder="VD: chị Thương, anh Minh..." 
-              class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-medium"
+              class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-teal-500 outline-none font-medium"
             />
           </div>
         </div>
@@ -3532,7 +3573,7 @@ html.theme-dark #cal-grid-cells > div {
           <h3 class="text-base font-black text-slate-900">Email Gửi Bộ Hợp Đồng &amp; Thu Thập Hồ Sơ Đối Tác</h3>
           <p class="text-[11px] text-slate-500">Tự động ghép cấu trúc Bộ Hợp Đồng &amp; Bảng giấy tờ theo Ngành nghề + Kênh triển khai</p>
         </div>
-        <button onclick="closeVettingEmailModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeVettingEmailModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="py-3 space-y-2.5 overflow-y-auto flex-1">
         <div>
@@ -3562,7 +3603,7 @@ html.theme-dark #cal-grid-cells > div {
             <p class="text-[11px] text-slate-500">Chuyển đổi đối tác đã hoàn tất triển khai sang không gian vận hành chính thức</p>
           </div>
         </div>
-        <button onclick="closeGraduateModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeGraduateModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
 
       <form onsubmit="handleGraduateOnboarding(event)" class="space-y-4 text-xs">
@@ -3576,7 +3617,7 @@ html.theme-dark #cal-grid-cells > div {
           <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white font-black text-[10px]">HOÀN TẤT 100%</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Thẻ định danh (@) *</label>
             <input type="text" id="grad-alias" required placeholder="@gs25" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -3587,7 +3628,7 @@ html.theme-dark #cal-grid-cells > div {
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Ngành Nghề / Quy Mô</label>
             <input type="text" id="grad-industry" placeholder="VD: Chuỗi Cửa Hàng Tiện Lợi" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -3605,10 +3646,10 @@ html.theme-dark #cal-grid-cells > div {
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
           <div class="font-bold text-slate-700">Đầu Mối Phụ Trách Chính (Tùy chọn):</div>
-          <div class="grid grid-cols-3 gap-2">
-            <input type="text" id="grad-stk-name" placeholder="Họ Tên (VD: Anh Minh)" class="p-2 bg-white border border-slate-300 rounded-lg outline-none">
-            <input type="text" id="grad-stk-role" placeholder="Chức vụ (VD: IT Lead)" class="p-2 bg-white border border-slate-300 rounded-lg outline-none">
-            <input type="text" id="grad-stk-phone" placeholder="SĐT / Zalo" class="p-2 bg-white border border-slate-300 rounded-lg outline-none">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <input type="text" id="grad-stk-name" placeholder="Họ Tên (VD: Anh Minh)" class="w-full min-w-0 p-2 bg-white border border-slate-300 rounded-lg outline-none">
+            <input type="text" id="grad-stk-role" placeholder="Chức vụ (VD: IT Lead)" class="w-full min-w-0 p-2 bg-white border border-slate-300 rounded-lg outline-none">
+            <input type="text" id="grad-stk-phone" placeholder="SĐT / Zalo" class="w-full min-w-0 p-2 bg-white border border-slate-300 rounded-lg outline-none">
           </div>
         </div>
 
@@ -3625,7 +3666,7 @@ html.theme-dark #cal-grid-cells > div {
 
   <!-- Modal: Thêm Lịch Họp Mới -->
   <div id="modal-new-meeting" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
         <h3 id="modal-meeting-title-text" class="text-base font-bold text-slate-900">Thêm Lịch Họp Mới</h3>
         <button type="button" onclick="closeNewMeetingModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -3634,14 +3675,14 @@ html.theme-dark #cal-grid-cells > div {
       <form onsubmit="handleSaveMeeting(event)" class="space-y-3.5 text-xs">
         <input type="hidden" id="meet-id-hidden" value="">
         <div id="meet-conflict-warning" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold"></div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="sm:col-span-2 min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Nội Dung Cuộc Họp *</label>
-            <input type="text" id="meet-title" required placeholder="VD: Họp rà soát tiến độ triển khai đối tác..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
+            <input type="text" id="meet-title" required placeholder="VD: Họp rà soát tiến độ triển khai đối tác..." class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500">
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Loại Cuộc Họp</label>
-            <select id="meet-type" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
+            <select id="meet-type" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none font-semibold">
               <option value="KICKOFF">Kickoff Triển khai</option>
               <option value="VETTING">Thẩm định / HĐ</option>
               <option value="UAT">Nghiệm thu UAT</option>
@@ -3651,17 +3692,17 @@ html.theme-dark #cal-grid-cells > div {
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Ngày Họp *</label>
-            <input type="date" id="meet-date" required oninput="checkMeetingConflictPreview()" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
+            <input type="date" id="meet-date" required oninput="checkMeetingConflictPreview()" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
           </div>
-          <div>
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Khung Giờ *</label>
-            <input type="text" id="meet-time" required oninput="checkMeetingConflictPreview()" placeholder="VD: 10:00 - 11:00" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
+            <input type="text" id="meet-time" required oninput="checkMeetingConflictPreview()" placeholder="VD: 10:00 - 11:00" class="w-full min-w-0 p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-3 items-end">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Đối Tác</label>
             <input type="text" id="meet-partner" placeholder="VD: Highlands Coffee" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none">
@@ -3685,10 +3726,10 @@ html.theme-dark #cal-grid-cells > div {
           </div>
           <textarea id="meet-mom-notes" rows="5" placeholder="Dán Biên bản họp (MoM) sau buổi họp. Các dòng dưới mục 'ĐẦU VIỆC PHÁT SINH:' (hoặc gạch đầu dòng - ...) sẽ tự tách thành Task." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500 leading-relaxed"></textarea>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-          <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Nhắc hẹn</label>
-            <select id="meet-reminder-select" class="w-full p-2 bg-white border border-slate-300 rounded-xl outline-none text-xs font-semibold">
+            <select id="meet-reminder-select" class="w-full min-w-0 p-2 bg-white border border-slate-300 rounded-xl outline-none text-xs font-semibold">
               <option value="none">Không có</option>
               <option value="0">Vào lúc diễn ra sự kiện</option>
               <option value="5">Trước 5 phút</option>
@@ -3702,9 +3743,9 @@ html.theme-dark #cal-grid-cells > div {
               <option value="10080">Trước 1 tuần</option>
             </select>
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1.5">Kênh nhận nhắc hẹn</label>
-            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-700">
+          <div class="min-w-0">
+            <label class="block font-bold text-slate-700 mb-1">Kênh nhận nhắc hẹn</label>
+            <div class="flex items-center gap-3 min-h-[38px] whitespace-nowrap text-[11px] font-semibold text-slate-700">
               <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="meet-ch-bell" checked class="accent-teal-600 rounded"> 🔔 Chuông</label>
               <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="meet-ch-popup" checked class="accent-teal-600 rounded"> 💻 Pop-up</label>
               <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="meet-ch-email" checked class="accent-teal-600 rounded"> ✉️ Email</label>
@@ -3909,6 +3950,6 @@ html.theme-dark #cal-grid-cells > div {
   </nav>
 
   <!-- ================= 4. CORE JAVASCRIPT ENGINE (BUNDLED FOR FAST LOAD) ================= -->
-  <script defer src="js/bportal.bundle.js?v=3.12.11"></script>
+  <script defer src="js/bportal.bundle.js?v=3.12.12"></script>
 </body>
 </html>

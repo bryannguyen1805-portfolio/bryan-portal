@@ -274,7 +274,7 @@ function renderTasksList() {
         <div class="flex items-center gap-2 shrink-0">
           <span class="text-[11px] ${overdueDays > 0 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${t.due_date || ''}${overdueDays > 0 ? ' (Trễ ' + overdueDays + 'd)' : ''}</span>
           <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${t.priority === 'KHẨN CẤP' ? 'bg-rose-100 text-rose-700' : (t.priority === 'CAO' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600')}">${t.priority}</span>
-          <select onchange="updateTaskStage('${t.id}', this.value)" class="text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
+          <select onchange="updateTaskStage('${t.id}', this.value)" class="min-w-[124px] shrink-0 text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
             <option value="STAGE_BACKLOG" ${t.stage === 'STAGE_BACKLOG' ? 'selected' : ''}>1. Chuẩn bị</option>
             <option value="STAGE_TODO" ${(!t.stage || t.stage === 'STAGE_TODO') ? 'selected' : ''}>2. Cần làm</option>
             <option value="STAGE_DOING" ${t.stage === 'STAGE_DOING' ? 'selected' : ''}>3. Đang làm</option>
@@ -426,7 +426,7 @@ function renderTasksCards() {
             ${isDone ? '<span class="text-[10px] text-emerald-600 font-bold block">✓ Đã hoàn tất</span>' : ''}
           </div>
 
-          <select onchange="updateTaskStage('${t.id}', this.value)" class="text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
+          <select onchange="updateTaskStage('${t.id}', this.value)" class="min-w-[124px] shrink-0 text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none">
             <option value="STAGE_BACKLOG" ${t.stage === 'STAGE_BACKLOG' ? 'selected' : ''}>1. Chuẩn bị</option>
             <option value="STAGE_TODO" ${(!t.stage || t.stage === 'STAGE_TODO') ? 'selected' : ''}>2. Cần làm</option>
             <option value="STAGE_DOING" ${t.stage === 'STAGE_DOING' ? 'selected' : ''}>3. Đang làm</option>
