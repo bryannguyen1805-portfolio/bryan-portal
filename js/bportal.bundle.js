@@ -3296,6 +3296,10 @@ function renderDashboardUpcomingDeadlines() {
     });
   });
 
+  if (typeof getStalePipelineAlerts === "function") {
+    getStalePipelineAlerts().forEach(a => items.push(a));
+  }
+
   items.sort((a, b) => new Date(a.due_date) - new Date(b.due_date));
   const topItems = items.slice(0, 6);
 
@@ -3308,23 +3312,29 @@ function renderDashboardUpcomingDeadlines() {
   const today = new Date(todayStr + "T00:00:00");
   container.innerHTML = topItems.map(it => {
     const diffDays = Math.ceil((new Date(it.due_date) - today) / (1000 * 60 * 60 * 24));
-    let badge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700">Còn ${diffDays} ngày</span>`;
-    if (diffDays < 0) {
-      badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-700">Quá hạn ${Math.abs(diffDays)} ngày</span>`;
-    } else if (diffDays <= 3) {
-      badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">Sắp tới (${diffDays} ngày)</span>`;
+    let badge = it.custom_badge || `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700">Còn ${diffDays} ngày</span>`;
+    if (!it.custom_badge) {
+      if (diffDays < 0) {
+        badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-700">Quá hạn ${Math.abs(diffDays)} ngày</span>`;
+      } else if (diffDays <= 3) {
+        badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">Sắp tới (${diffDays} ngày)</span>`;
+      }
     }
+
+    const kindBadgeClass = it.kind === 'DỰ ÁN'
+      ? 'bg-teal-50 text-teal-800'
+      : (it.kind === 'PHỄU DEAL' ? 'bg-indigo-50 text-indigo-800' : 'bg-slate-100 text-slate-700');
 
     return `
       <div onclick="${it.action}" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-teal-400 cursor-pointer transition space-y-1.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded ${it.kind === 'DỰ ÁN' ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}">${it.kind}</span>
+          <span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded ${kindBadgeClass}">${it.kind}</span>
           ${badge}
         </div>
         <div class="text-xs font-bold text-slate-800 truncate" title="${it.title}">${it.title}</div>
-        <div class="text-[11px] text-slate-500 flex items-center justify-between">
-          <span>${it.sub}</span>
-          <span class="font-mono font-semibold text-slate-600">${it.due_date}</span>
+        <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2">
+          <span class="truncate">${it.sub}</span>
+          ${it.quick_action_html || `<span class="font-mono font-semibold text-slate-600 shrink-0">${it.due_date}</span>`}
         </div>
       </div>
     `;
@@ -11458,8 +11468,9 @@ function handleGraduateOnboarding(e) {
   });
 
   // 2. Tạo Dự án đầu tiên tương ứng Kênh đã Onboarding
+  const newProjId = "p-" + Date.now().toString().slice(-5);
   state.projects.push({
-    id: "p-" + Date.now().toString().slice(-5),
+    id: newProjId,
     merchant_id: newMId,
     title: `Triển Khai & Vận Hành Kênh ${ob.channel.replace("_", " & ")}`,
     stage: "GO-LIVE",
@@ -11495,6 +11506,29 @@ function handleGraduateOnboarding(e) {
       group: "Đại Diện Chuỗi"
     });
   }
+
+  // 4b. Tạo 3 mốc nhắc chăm sóc sau Go-Live (Ngày 7 / 30 / 90)
+  const brandLabel = ob.brand_name || ob.merchant_name;
+  const calcGoLiveOffset = (days) => (typeof getIsoDateOffset === "function"
+    ? getIsoDateOffset(days)
+    : new Date(Date.now() + days * 86400000).toISOString().slice(0, 10));
+  const checkInMilestones = [
+    { days: 7, priority: "HIGH", title: `[Go-Live +7d] Kiểm tra giao dịch thật tuần đầu — ${brandLabel}` },
+    { days: 30, priority: "MED", title: `[Go-Live +30d] Đánh giá sản lượng tháng đầu & CSAT — ${brandLabel}` },
+    { days: 90, priority: "LOW", title: `[Go-Live +90d] Rà soát vận hành quý & cơ hội Upsell — ${brandLabel}` }
+  ];
+  checkInMilestones.forEach((mItem, idx) => {
+    state.tasks.unshift({
+      id: `t-gl-${Date.now().toString().slice(-5)}-${idx}`,
+      project_id: newProjId,
+      merchant_id: newMId,
+      title: mItem.title,
+      assignee: "CS / BD",
+      due_date: calcGoLiveOffset(mItem.days),
+      priority: mItem.priority,
+      status: "OPEN"
+    });
+  });
 
   // 5. Đánh dấu Onboarding đã bàn giao & Lưu State vĩnh viễn
   ob.graduated = true;
@@ -13190,17 +13224,25 @@ function renderPipelineView() {
     if (_showPausedDeals && pausedDeals.length > 0) {
       pausedWrap.classList.remove("hidden");
       pausedWrap.innerHTML = `
-        <div class="text-xs font-bold text-slate-700 mb-2">Thương vụ đang tạm dừng (${pausedDeals.length})</div>
+        <div class="text-xs font-bold text-slate-700 mb-2">Thương vụ đang tạm dừng / ngủ đông (${pausedDeals.length})</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          ${pausedDeals.map(d => `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          ${pausedDeals.map(d => {
+            const todayIso = getTodayIsoLocal();
+            const isDueWakeup = Boolean(d.wakeup_date && d.wakeup_date <= todayIso);
+            const wakeupBadge = d.wakeup_date
+              ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${isDueWakeup ? "bg-amber-100 text-amber-800" : "bg-slate-200 text-slate-600"}">${isDueWakeup ? "Đến ngày hâm nóng lại" : "Hẹn mở: " + d.wakeup_date}</span>`
+              : "";
+            return `
+            <div class="p-3 rounded-xl bg-slate-50 border ${isDueWakeup ? "border-amber-300" : "border-slate-200"} flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-xs font-bold text-slate-800 truncate">${d.brand}</div>
                 <div class="text-[11px] text-slate-500 truncate">${d.pause_reason || "Tạm hoãn"}</div>
+                ${wakeupBadge}
               </div>
               <button type="button" onclick="togglePauseDeal('${d.id}', false)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-teal-50 text-[11px] font-bold text-teal-700 shrink-0">Mở lại</button>
             </div>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
       `;
     } else {
@@ -13386,9 +13428,11 @@ async function syncPipelineDealsFromSheet(silent = false) {
         next_action: cleanVal(row["Next Action"]) || (prev ? prev.next_action : ""),
         followup_date: cleanVal(row["Next Action Due"]) || (prev ? prev.followup_date : ""),
         created_at: cleanVal(row["Ngày cập nhật"] || row["Ngày quét"]) || (prev ? prev.created_at : ""),
+        last_activity_at: (prev && prev.last_activity_at) || cleanVal(row["Ngày cập nhật"] || row["Ngày quét"]) || getTodayIsoLocal(),
+        wakeup_date: prev ? (prev.wakeup_date || "") : "",
         notes,
         paused: mapped.paused,
-        pause_reason: mapped.paused ? "Closed Lost (Sheet)" : "",
+        pause_reason: prev && prev.pause_reason ? prev.pause_reason : (mapped.paused ? "Closed Lost (Sheet)" : ""),
         handed_over_ob_id: prev ? (prev.handed_over_ob_id || "") : ""
       };
     }).filter(Boolean);
@@ -13412,11 +13456,183 @@ async function syncPipelineDealsFromSheet(silent = false) {
   }
 }
 
+function getTodayIsoLocal() {
+  return typeof getIsoDateOffset === "function" ? getIsoDateOffset(0) : new Date().toISOString().slice(0, 10);
+}
+
+function getDealStaleStatus(deal) {
+  if (!deal || deal.paused || deal.stage === "STAGE_WON" || deal.handed_over_ob_id) return null;
+  const baseStr = deal.last_activity_at || deal.created_at;
+  if (!baseStr || !/^\d{4}-\d{2}-\d{2}$/.test(baseStr)) return null;
+  const todayStr = getTodayIsoLocal();
+  const baseDate = new Date(baseStr + "T00:00:00");
+  const todayDate = new Date(todayStr + "T00:00:00");
+  if (Number.isNaN(baseDate.getTime()) || Number.isNaN(todayDate.getTime())) return null;
+  const days = Math.floor((todayDate - baseDate) / 86400000);
+  if (days < 3 || days > 16) return null; // Chỉ nhắc nhịp 3 -> 7 -> 14 ngày; quá 16 ngày tự động ngừng nhắc
+  if (days >= 14) {
+    return {
+      level: "FINAL_14",
+      days,
+      badge: `Nhắc cuối ${days}d`,
+      label: `${days} ngày chưa tương tác — Chốt bám tiếp hoặc cho Ngủ đông`
+    };
+  }
+  if (days >= 7) {
+    return {
+      level: "COLD_7",
+      days,
+      badge: `Nguội ${days}d`,
+      label: `${days} ngày chưa tương tác — Cần hỏi thăm tiến độ`
+    };
+  }
+  return {
+    level: "WARM_3",
+    days,
+    badge: `Nhắc ${days}d`,
+    label: `${days} ngày chưa tương tác — Nhắc nhẹ khách`
+  };
+}
+
+function hibernateDeal(dealId, days = 60) {
+  const deals = ensurePipelineDealsState();
+  const deal = deals.find(d => d.id === dealId);
+  if (!deal) return;
+  const safeDays = Number(days) > 0 ? Number(days) : 60;
+  const wakeupDate = typeof getIsoDateOffset === "function"
+    ? getIsoDateOffset(safeDays)
+    : new Date(Date.now() + safeDays * 86400000).toISOString().slice(0, 10);
+  deal.paused = true;
+  deal.wakeup_date = wakeupDate;
+  deal.pause_reason = `Ngủ đông ${safeDays} ngày (hẹn mở lại ${wakeupDate})`;
+  deal.last_activity_at = getTodayIsoLocal();
+  deal.sheet_stage = mapBportalStageToSheetStage(deal.stage, true);
+  saveStateStorage();
+  renderPipelineView();
+  syncPipelineDealToSheet(deal);
+  if (typeof showToast === "function") {
+    showToast(`Đã cho "${deal.brand}" ngủ đông ${safeDays} ngày (hẹn mở lại ${wakeupDate}).`);
+  }
+}
+
+function formatDealContactGreeting(rawName) {
+  const clean = String(rawName || "").replace(/\s*\([^)]*\)/g, "").trim();
+  if (!clean) return { salutation: "anh/chị", greetingName: "anh/chị" };
+  if (/^chị\s+/i.test(clean)) {
+    const nameOnly = clean.replace(/^chị\s+/i, "").trim();
+    return { salutation: "chị", greetingName: `chị ${nameOnly}` };
+  }
+  if (/^anh\s+/i.test(clean)) {
+    const nameOnly = clean.replace(/^anh\s+/i, "").trim();
+    return { salutation: "anh", greetingName: `anh ${nameOnly}` };
+  }
+  return { salutation: "anh/chị", greetingName: `anh/chị ${clean}` };
+}
+
+function formatCleanBrandName(rawBrand) {
+  return String(rawBrand || "").replace(/\s*\([^)]*\)/g, "").trim() || "bên mình";
+}
+
+function buildDealFollowupTemplate(deal, mode) {
+  if (!deal) return "";
+  const { salutation, greetingName } = formatDealContactGreeting(deal.contact_name);
+  const brand = formatCleanBrandName(deal.brand);
+  const opener = `Hi ${greetingName}, lại là em Trí đây :d .`;
+
+  if (mode === "WAKEUP") {
+    return `${opener} Lâu rồi mới nhắn lại, dạo này bên ${brand} công việc ổn chứ ${salutation}? Đợt này bên mình đã có kế hoạch triển khai lại chưa ạ?`;
+  }
+  if (mode === "FINAL_14") {
+    return `${opener} Chắc đợt này bên ${brand} đang bận nhiều đầu việc rồi đúng không ${salutation}? Nếu chưa gấp thì em xin phép tạm note lại, khi nào bên mình cần triển khai cứ ới em nhé.`;
+  }
+  if (mode === "COLD_7") {
+    return `${opener} Không biết tình hình bên ${brand} dạo này tới đâu rồi ${salutation}? Team mình có cần em hỗ trợ thêm thông tin gì không ạ?`;
+  }
+  return `${opener} Bên ${brand} đã kịp xem qua phương án hôm trước chưa ${salutation}? Cần em hỗ trợ thêm gì cứ nhắn em nhé.`;
+}
+
+function copyDealFollowupText(text, brandLabel) {
+  if (!text) return;
+  const onDone = () => {
+    if (typeof showToast === "function") {
+      showToast(`Đã chép mẫu tin nhắn follow-up cho "${brandLabel || "đối tác"}"!`);
+    }
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(text).then(onDone).catch(() => {});
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (_) {}
+  ta.remove();
+  onDone();
+}
+
+function copyDealFollowupTemplate(dealId, mode) {
+  const deals = ensurePipelineDealsState();
+  const deal = deals.find(d => d.id === dealId);
+  if (!deal) return;
+  const st = getDealStaleStatus(deal);
+  const resolvedMode = mode || (deal.paused ? "WAKEUP" : (st ? st.level : "WARM_3"));
+  copyDealFollowupText(buildDealFollowupTemplate(deal, resolvedMode), deal.brand);
+}
+
+function copyModalFollowupTemplate() {
+  const ta = document.getElementById("deal-followup-template");
+  const brand = document.getElementById("deal-brand")?.value?.trim() || "đối tác";
+  if (!ta || !ta.value.trim()) return;
+  copyDealFollowupText(ta.value.trim(), brand);
+}
+
+function getStalePipelineAlerts() {
+  const deals = ensurePipelineDealsState();
+  const todayIso = getTodayIsoLocal();
+  const alerts = [];
+
+  deals.forEach(d => {
+    if (d.paused && d.wakeup_date && d.wakeup_date <= todayIso) {
+      alerts.push({
+        kind: "PHỄU DEAL",
+        title: `Hâm nóng lại: ${d.brand}`,
+        sub: `Đã đến hẹn mở lại (${d.wakeup_date})`,
+        due_date: d.wakeup_date,
+        action: `navigateTo('PIPELINE'); if (typeof togglePausedDealsDrawer === 'function') { _showPausedDeals = true; renderPipelineView(); }`,
+        custom_badge: `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-teal-100 text-teal-800">Đến hẹn mở lại</span>`,
+        quick_action_html: `<div class="flex items-center gap-1 shrink-0"><button type="button" onclick="event.stopPropagation(); copyDealFollowupTemplate('${d.id}', 'WAKEUP');" class="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-bold">Copy mẫu</button><button type="button" onclick="event.stopPropagation(); togglePauseDeal('${d.id}', false); if (typeof renderDashboardUpcomingDeadlines === 'function') renderDashboardUpcomingDeadlines();" class="px-2 py-0.5 rounded bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold">Mở lại</button></div>`
+      });
+      return;
+    }
+
+    const st = getDealStaleStatus(d);
+    if (!st) return;
+    const badgeClass = st.level === "FINAL_14"
+      ? "bg-rose-100 text-rose-700"
+      : (st.level === "COLD_7" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800");
+    alerts.push({
+      kind: "PHỄU DEAL",
+      title: `${d.brand}${d.next_action ? " — " + d.next_action : ""}`,
+      sub: st.label,
+      due_date: todayIso,
+      action: `navigateTo('PIPELINE'); openDealModal('${d.id}');`,
+      custom_badge: `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${badgeClass}">${st.badge}</span>`,
+      quick_action_html: `<div class="flex items-center gap-1 shrink-0"><button type="button" onclick="event.stopPropagation(); copyDealFollowupTemplate('${d.id}', '${st.level}');" class="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-bold">Copy mẫu</button><button type="button" onclick="event.stopPropagation(); hibernateDeal('${d.id}', 60); if (typeof renderDashboardUpcomingDeadlines === 'function') renderDashboardUpcomingDeadlines();" class="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-bold">Ngủ đông 60d</button></div>`
+    });
+  });
+
+  return alerts;
+}
+
 function moveDealStage(dealId, targetStage) {
   const deals = ensurePipelineDealsState();
   const deal = deals.find(d => d.id === dealId);
   if (!deal || deal.stage === targetStage) return;
   deal.stage = targetStage;
+  deal.last_activity_at = getTodayIsoLocal();
   deal.sheet_stage = mapBportalStageToSheetStage(targetStage, deal.paused);
   saveStateStorage();
   renderPipelineView();
@@ -13437,6 +13653,7 @@ function quickAddDealNote(dealId) {
   const stamp = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}`;
   if (!Array.isArray(deal.notes)) deal.notes = [];
   deal.notes.unshift(`[${stamp}] ${note.trim()}`);
+  deal.last_activity_at = getTodayIsoLocal();
   saveStateStorage();
   renderPipelineView();
   syncPipelineDealToSheet(deal);
@@ -13451,9 +13668,13 @@ function togglePauseDeal(dealId, pauseState) {
     const reason = prompt(`Lý do tạm dừng "${deal.brand}" (VD: Hẹn quý sau, Chờ ngân sách):`, "Hẹn dịp khác");
     if (reason === null) return;
     deal.paused = true;
+    deal.wakeup_date = "";
     deal.pause_reason = reason.trim() || "Tạm dừng";
   } else {
     deal.paused = false;
+    deal.wakeup_date = "";
+    deal.pause_reason = "";
+    deal.last_activity_at = getTodayIsoLocal();
   }
   deal.sheet_stage = mapBportalStageToSheetStage(deal.stage, deal.paused);
   saveStateStorage();
@@ -13580,8 +13801,18 @@ function ensureDealModal() {
           <label for="deal-note" class="block font-bold text-slate-700 mb-1">Ghi Chú Trao Đổi Mới Nhất</label>
           <textarea id="deal-note" rows="2" placeholder="Tóm tắt ngắn điều kiện hoặc phản hồi của khách..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-teal-500"></textarea>
         </div>
-        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-          <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
+        <div id="deal-followup-template-wrap" class="hidden p-2.5 rounded-xl bg-teal-50/60 border border-teal-200/80 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="deal-followup-template" class="text-[11px] font-bold text-teal-900">Mẫu tin nhắn Follow-up gợi ý cho đối tác</label>
+            <button type="button" onclick="copyModalFollowupTemplate()" class="px-2.5 py-1 rounded-lg bg-white border border-teal-300 hover:bg-teal-100 text-teal-800 text-[11px] font-bold">Copy tin nhắn</button>
+          </div>
+          <textarea id="deal-followup-template" rows="3" class="w-full p-2 bg-white border border-teal-200 rounded-lg text-[11px] text-slate-700 outline-none focus:border-teal-500"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
+            <button type="button" id="btn-deal-hibernate" onclick="hibernateDealFromModal(60)" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold" title="Ngừng nhắc và tự động hẹn mở lại sau 60 ngày">Ngủ đông 60d</button>
+          </div>
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" onclick="closeDealModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Hủy</button>
             <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-xs">Lưu Thương Vụ</button>
@@ -13613,6 +13844,21 @@ function openDealModal(dealId) {
 
   const pauseBtn = document.getElementById("btn-deal-pause");
   if (pauseBtn) pauseBtn.classList.toggle("hidden", !deal);
+  const hibBtn = document.getElementById("btn-deal-hibernate");
+  if (hibBtn) hibBtn.classList.toggle("hidden", !deal);
+  const tplWrap = document.getElementById("deal-followup-template-wrap");
+  const tplInput = document.getElementById("deal-followup-template");
+  if (tplWrap && tplInput) {
+    if (deal) {
+      const st = getDealStaleStatus(deal);
+      const mode = deal.paused ? "WAKEUP" : (st ? st.level : "WARM_3");
+      tplInput.value = buildDealFollowupTemplate(deal, mode);
+      tplWrap.classList.remove("hidden");
+    } else {
+      tplInput.value = "";
+      tplWrap.classList.add("hidden");
+    }
+  }
 
   document.getElementById("modal-pipeline-deal").classList.remove("hidden");
   if (typeof lucide !== "undefined") lucide.createIcons();
@@ -13628,6 +13874,13 @@ function pauseDealFromModal() {
   if (!id) return;
   closeDealModal();
   togglePauseDeal(id, true);
+}
+
+function hibernateDealFromModal(days = 60) {
+  const id = document.getElementById("deal-id-hidden")?.value;
+  if (!id) return;
+  closeDealModal();
+  hibernateDeal(id, days);
 }
 
 function handleSaveDeal(e) {
@@ -13665,6 +13918,7 @@ function handleSaveDeal(e) {
       deal.sheet_stage = mapBportalStageToSheetStage(stage, deal.paused);
       deal.next_action = next_action;
       deal.followup_date = followup_date;
+      deal.last_activity_at = getTodayIsoLocal();
       if (noteText) {
         if (!Array.isArray(deal.notes)) deal.notes = [];
         deal.notes.unshift(`[${stamp}] ${noteText}`);
@@ -13687,6 +13941,7 @@ function handleSaveDeal(e) {
       next_action,
       followup_date,
       created_at: todayIso,
+      last_activity_at: todayIso,
       notes: noteText ? [`[${stamp}] ${noteText}`] : [],
       paused: false,
       handed_over_ob_id: ""
@@ -13952,6 +14207,7 @@ function promoteImportedLeadToPipeline(idx, btnEl) {
     next_action: item.next_action || "Liên hệ trao đổi chi tiết",
     followup_date: /^\d{4}-\d{2}-\d{2}$/.test(item.followup_date || "") ? item.followup_date : todayIso,
     created_at: todayIso,
+    last_activity_at: todayIso,
     notes: [item.note ? item.note : "Nạp từ danh sách Lead Excel/Sheet (đã đồng ý mở cuộc trò chuyện)."],
     paused: mapped.paused,
     pause_reason: mapped.paused ? "Closed Lost (Sheet)" : "",

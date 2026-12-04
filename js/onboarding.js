@@ -281,8 +281,9 @@ function handleGraduateOnboarding(e) {
   });
 
   // 2. Tạo Dự án đầu tiên tương ứng Kênh đã Onboarding
+  const newProjId = "p-" + Date.now().toString().slice(-5);
   state.projects.push({
-    id: "p-" + Date.now().toString().slice(-5),
+    id: newProjId,
     merchant_id: newMId,
     title: `Triển Khai & Vận Hành Kênh ${ob.channel.replace("_", " & ")}`,
     stage: "GO-LIVE",
@@ -318,6 +319,29 @@ function handleGraduateOnboarding(e) {
       group: "Đại Diện Chuỗi"
     });
   }
+
+  // 4b. Tạo 3 mốc nhắc chăm sóc sau Go-Live (Ngày 7 / 30 / 90)
+  const brandLabel = ob.brand_name || ob.merchant_name;
+  const calcGoLiveOffset = (days) => (typeof getIsoDateOffset === "function"
+    ? getIsoDateOffset(days)
+    : new Date(Date.now() + days * 86400000).toISOString().slice(0, 10));
+  const checkInMilestones = [
+    { days: 7, priority: "HIGH", title: `[Go-Live +7d] Kiểm tra giao dịch thật tuần đầu — ${brandLabel}` },
+    { days: 30, priority: "MED", title: `[Go-Live +30d] Đánh giá sản lượng tháng đầu & CSAT — ${brandLabel}` },
+    { days: 90, priority: "LOW", title: `[Go-Live +90d] Rà soát vận hành quý & cơ hội Upsell — ${brandLabel}` }
+  ];
+  checkInMilestones.forEach((mItem, idx) => {
+    state.tasks.unshift({
+      id: `t-gl-${Date.now().toString().slice(-5)}-${idx}`,
+      project_id: newProjId,
+      merchant_id: newMId,
+      title: mItem.title,
+      assignee: "CS / BD",
+      due_date: calcGoLiveOffset(mItem.days),
+      priority: mItem.priority,
+      status: "OPEN"
+    });
+  });
 
   // 5. Đánh dấu Onboarding đã bàn giao & Lưu State vĩnh viễn
   ob.graduated = true;

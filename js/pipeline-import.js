@@ -246,6 +246,7 @@ function promoteImportedLeadToPipeline(idx, btnEl) {
     next_action: item.next_action || "Liên hệ trao đổi chi tiết",
     followup_date: /^\d{4}-\d{2}-\d{2}$/.test(item.followup_date || "") ? item.followup_date : todayIso,
     created_at: todayIso,
+    last_activity_at: todayIso,
     notes: [item.note ? item.note : "Nạp từ danh sách Lead Excel/Sheet (đã đồng ý mở cuộc trò chuyện)."],
     paused: mapped.paused,
     pause_reason: mapped.paused ? "Closed Lost (Sheet)" : "",

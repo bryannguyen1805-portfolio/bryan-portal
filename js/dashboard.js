@@ -843,6 +843,10 @@ function renderDashboardUpcomingDeadlines() {
     });
   });
 
+  if (typeof getStalePipelineAlerts === "function") {
+    getStalePipelineAlerts().forEach(a => items.push(a));
+  }
+
   items.sort((a, b) => new Date(a.due_date) - new Date(b.due_date));
   const topItems = items.slice(0, 6);
 
@@ -855,23 +859,29 @@ function renderDashboardUpcomingDeadlines() {
   const today = new Date(todayStr + "T00:00:00");
   container.innerHTML = topItems.map(it => {
     const diffDays = Math.ceil((new Date(it.due_date) - today) / (1000 * 60 * 60 * 24));
-    let badge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700">Còn ${diffDays} ngày</span>`;
-    if (diffDays < 0) {
-      badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-700">Quá hạn ${Math.abs(diffDays)} ngày</span>`;
-    } else if (diffDays <= 3) {
-      badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">Sắp tới (${diffDays} ngày)</span>`;
+    let badge = it.custom_badge || `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-700">Còn ${diffDays} ngày</span>`;
+    if (!it.custom_badge) {
+      if (diffDays < 0) {
+        badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-700">Quá hạn ${Math.abs(diffDays)} ngày</span>`;
+      } else if (diffDays <= 3) {
+        badge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">Sắp tới (${diffDays} ngày)</span>`;
+      }
     }
+
+    const kindBadgeClass = it.kind === 'DỰ ÁN'
+      ? 'bg-teal-50 text-teal-800'
+      : (it.kind === 'PHỄU DEAL' ? 'bg-indigo-50 text-indigo-800' : 'bg-slate-100 text-slate-700');
 
     return `
       <div onclick="${it.action}" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-teal-400 cursor-pointer transition space-y-1.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded ${it.kind === 'DỰ ÁN' ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}">${it.kind}</span>
+          <span class="text-[9px] font-extrabold px-1.5 py-0.2 rounded ${kindBadgeClass}">${it.kind}</span>
           ${badge}
         </div>
         <div class="text-xs font-bold text-slate-800 truncate" title="${it.title}">${it.title}</div>
-        <div class="text-[11px] text-slate-500 flex items-center justify-between">
-          <span>${it.sub}</span>
-          <span class="font-mono font-semibold text-slate-600">${it.due_date}</span>
+        <div class="text-[11px] text-slate-500 flex items-center justify-between gap-2">
+          <span class="truncate">${it.sub}</span>
+          ${it.quick_action_html || `<span class="font-mono font-semibold text-slate-600 shrink-0">${it.due_date}</span>`}
         </div>
       </div>
     `;
