@@ -298,21 +298,39 @@ function getDefaultProspectsSeed() {
   return rawSamples.map((item, idx) => buildNormalizedProspect(item, idx));
 }
 
+function isDemoProspectItem(p) {
+  if (!p) return false;
+  const id = String(p.id || "");
+  const leadId = String(p.lead_id || "");
+  return id.startsWith("pr-demo-") || /^ALW-2026-10[1-6]$/.test(leadId);
+}
+
 function ensurePipelineProspectsState() {
   if (typeof state === "undefined" || !state) return [];
-  if (!Array.isArray(state.prospects) || state.prospects.length === 0) {
-    state.prospects = getDefaultProspectsSeed();
-  } else {
-    state.prospects.forEach(p => {
-      if (p.tax_code) {
-        const fixed = normalizeProspectTaxCode(p.tax_code);
-        if (fixed) p.tax_code = fixed;
-      }
-      if (!p.opener_raw) {
-        p.opener_raw = extractOpenerFromNotes(p.notes, p);
-      }
-    });
+  const isDemo = typeof isDemoUser === "function" && isDemoUser();
+  if (!Array.isArray(state.prospects)) {
+    state.prospects = [];
   }
+  if (isDemo) {
+    if (state.prospects.length === 0) {
+      state.prospects = getDefaultProspectsSeed();
+    }
+  } else {
+    const beforeLen = state.prospects.length;
+    state.prospects = state.prospects.filter(p => !isDemoProspectItem(p));
+    if (state.prospects.length !== beforeLen && typeof saveStateStorage === "function") {
+      saveStateStorage();
+    }
+  }
+  state.prospects.forEach(p => {
+    if (p.tax_code) {
+      const fixed = normalizeProspectTaxCode(p.tax_code);
+      if (fixed) p.tax_code = fixed;
+    }
+    if (!p.opener_raw) {
+      p.opener_raw = extractOpenerFromNotes(p.notes, p);
+    }
+  });
   return state.prospects;
 }
 
@@ -410,8 +428,12 @@ function syncProspectStageToSheet(prospect, sheetStage) {
 function ingestExternalLeadsIntoProspects(leads) {
   if (!Array.isArray(leads) || leads.length === 0) return 0;
   const existing = ensurePipelineProspectsState();
+  if (Array.isArray(state.prospects)) {
+    state.prospects = state.prospects.filter(p => !isDemoProspectItem(p));
+  }
+  const targetList = state.prospects;
   const byKey = new Map();
-  existing.forEach(p => {
+  targetList.forEach(p => {
     if (p.lead_id) byKey.set("id:" + p.lead_id.toLowerCase(), p);
     if (p.brand) byKey.set("brand:" + p.brand.toLowerCase(), p);
   });
@@ -453,7 +475,7 @@ function ingestExternalLeadsIntoProspects(leads) {
       }
       addedOrUpdated++;
     } else {
-      existing.push(normalized);
+      targetList.push(normalized);
       if (normalized.lead_id) byKey.set("id:" + normalized.lead_id.toLowerCase(), normalized);
       byKey.set("brand:" + normalized.brand.toLowerCase(), normalized);
       addedOrUpdated++;
