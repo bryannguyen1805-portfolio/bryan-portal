@@ -260,6 +260,11 @@ function renderPipelineView() {
     }
   }
 
+  if (typeof updatePipelineSubTabBadges === "function") updatePipelineSubTabBadges();
+  if (typeof _pipelineSubTab !== "undefined") {
+    if (_pipelineSubTab === "PROSPECTS" && typeof renderProspectsView === "function") renderProspectsView();
+    else if (_pipelineSubTab === "CONTACTED" && typeof renderContactedProspectsView === "function") renderContactedProspectsView();
+  }
   if (typeof lucide !== "undefined") lucide.createIcons();
 }
 
@@ -336,15 +341,16 @@ function getConfiguredLeadsSheetTarget() {
   return { sheetId: "", gid: "" };
 }
 
-function syncPipelineDealToSheet(deal) {
+function syncPipelineDealToSheet(deal, overrideSheetStage) {
   if (!deal || typeof postDataToGoogleSheets !== "function") return;
+  if (typeof isDemoUser === "function" && isDemoUser()) return;
   const target = getConfiguredLeadsSheetTarget();
   if (!target.sheetId) return;
   postDataToGoogleSheets({
     action: "SYNC_PIPELINE_LEAD",
     sheet_id: target.sheetId,
     gid: target.gid,
-    sheet_stage: mapBportalStageToSheetStage(deal.stage, deal.paused),
+    sheet_stage: overrideSheetStage || mapBportalStageToSheetStage(deal.stage, deal.paused),
     append_if_missing: true,
     deal: deal
   });
@@ -399,6 +405,10 @@ async function syncPipelineDealsFromSheet(silent = false) {
         showToast("Chưa kéo được Leads từ Sheet (hãy kiểm tra đã cập nhật Code.gs lên Apps Script chưa).", true);
       }
       return;
+    }
+
+    if (typeof ingestExternalLeadsIntoProspects === "function") {
+      ingestExternalLeadsIntoProspects(data.leads);
     }
 
     const activeRows = data.leads.filter(isExternalLeadActiveForPipeline);

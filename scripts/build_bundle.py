@@ -32,6 +32,7 @@ LOAD_ORDER = [
     "js/onboarding-copy.js",
     "js/calendar.js",
     "js/pipeline.js",
+    "js/pipeline-prospects.js",
     "js/pipeline-import.js",
     "js/pipeline-zalo.js",
     "js/file-tools.js",
