@@ -155,7 +155,11 @@ function ensureImportLeadsModal() {
 function openImportLeadsModal() {
   ensureImportLeadsModal();
   const urlEl = document.getElementById("imp-sheet-url");
-  if (urlEl) urlEl.value = localStorage.getItem("bportal_leads_sheet_url") || "";
+  if (urlEl) {
+    urlEl.value = typeof getConfiguredLeadsSheetUrl === "function"
+      ? getConfiguredLeadsSheetUrl()
+      : (localStorage.getItem("bportal_leads_sheet_url") || "");
+  }
   document.getElementById("modal-import-leads").classList.remove("hidden");
   if (typeof lucide !== "undefined") lucide.createIcons();
 }
@@ -207,7 +211,14 @@ async function fetchLeadsFromLinkedSheet() {
     if (typeof showToast === "function") showToast("Vui lòng dán link Google Sheet trước.", true);
     return;
   }
-  localStorage.setItem("bportal_leads_sheet_url", rawUrl);
+  if (typeof saveConfiguredLeadsSheetUrl === "function") {
+    saveConfiguredLeadsSheetUrl(rawUrl);
+  } else {
+    localStorage.setItem("bportal_leads_sheet_url", rawUrl);
+  }
+  if (typeof syncPipelineDealsFromSheet === "function") {
+    syncPipelineDealsFromSheet(true);
+  }
   const csvUrl = buildGoogleSheetCsvUrl(rawUrl);
   try {
     const res = await fetch(csvUrl);

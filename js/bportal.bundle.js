@@ -6,26 +6,29 @@
 
 const AUTH_EMAIL_KEY = "bryan_portal_current_user_email";
 const AUTH_NAME_KEY = "bryan_portal_current_user_name";
-const AUTH_PIN_KEY = "bryan_portal_current_user_pin";
+const AUTH_SESSION_TOKEN_KEY = "bryan_portal_session_token_v1";
+const AUTH_SESSION_EXPIRES_KEY = "bryan_portal_session_expires_v1";
+const AUTH_CAL_TOKEN_KEY = "bryan_portal_cal_token_v1";
+const AUTH_DEMO_MODE_KEY = "bryan_portal_demo_mode_v1";
 const AUTH_ROLE_KEY = "bryan_portal_current_user_role";
 const AUTH_REMEMBER_KEY = "bryan_portal_remember_creds_v1";
 const LOCAL_USERS_KEY = "bryan_portal_omni_users_v1";
-
-// Danh sách tài khoản mặc định cục bộ (chỉ giữ tài khoản Demo Sandbox; tài khoản thật xác thực qua Code.gs)
-const DEFAULT_OMNI_USERS = [
-  { email: "demo@bryanportal.io.vn", name: "Omni Demo (Phòng BD)", role: "USER", pin: "123456", active: true }
-];
 
 function getLocalOmniUsers() {
   try {
     const saved = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "null");
     if (Array.isArray(saved) && saved.length > 0) return saved;
   } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_OMNI_USERS));
+  return [];
 }
 
 function saveLocalOmniUsers(users) {
-  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
+  const sanitized = (Array.isArray(users) ? users : []).map(u => {
+    const copy = { ...u };
+    delete copy.pin;
+    return copy;
+  });
+  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(sanitized));
 }
 
 function findLocalOmniUser(email) {
@@ -37,8 +40,31 @@ function getCurrentUserEmail() {
   return (localStorage.getItem(AUTH_EMAIL_KEY) || "").trim().toLowerCase();
 }
 
+function getCurrentSessionToken() {
+  return localStorage.getItem(AUTH_SESSION_TOKEN_KEY) || "";
+}
+
+function getCurrentCalendarToken() {
+  return localStorage.getItem(AUTH_CAL_TOKEN_KEY) || "";
+}
+
+function isReadOnlyDemoMode() {
+  return localStorage.getItem(AUTH_DEMO_MODE_KEY) === "1" || getCurrentUserEmail() === "demo@bryanportal.io.vn";
+}
+
 function getCurrentUserPin() {
-  return localStorage.getItem(AUTH_PIN_KEY) || "";
+  return "";
+}
+
+function handleSessionExpired_(msg) {
+  localStorage.removeItem(AUTH_SESSION_TOKEN_KEY);
+  localStorage.removeItem(AUTH_SESSION_EXPIRES_KEY);
+  localStorage.removeItem(AUTH_CAL_TOKEN_KEY);
+  localStorage.removeItem("bryan_portal_current_user_pin");
+  if (typeof showToast === "function") {
+    showToast(msg || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", true);
+  }
+  openAuthLoginModal();
 }
 
 function getCurrentUserRole() {
@@ -76,11 +102,25 @@ function applyAuthenticatedUserToUI() {
 }
 
 function loginAsDemoUserQuick() {
-  const inp = document.getElementById("auth-email-input");
-  const pinInp = document.getElementById("auth-pin-input");
-  if (inp) inp.value = "demo@bryanportal.io.vn";
-  if (pinInp) pinInp.value = "123456";
-  handleAuthLoginSubmit({ preventDefault: () => {} });
+  // Chế độ Demo Read-Only tách biệt hoàn toàn, không dùng DEFAULT_OMNI_USERS hay chạm state/API thật
+  localStorage.setItem(AUTH_DEMO_MODE_KEY, "1");
+  localStorage.setItem(AUTH_EMAIL_KEY, "demo@bryanportal.io.vn");
+  localStorage.setItem(AUTH_NAME_KEY, "Khách xem Demo (Read-Only)");
+  localStorage.setItem(AUTH_ROLE_KEY, "DEMO_VIEWER");
+  localStorage.removeItem(AUTH_SESSION_TOKEN_KEY);
+  localStorage.removeItem(AUTH_SESSION_EXPIRES_KEY);
+  localStorage.removeItem(AUTH_CAL_TOKEN_KEY);
+  localStorage.removeItem("bryan_portal_current_user_pin");
+  try {
+    localStorage.setItem("bryan_portal_terms_consent_v1", JSON.stringify({
+      acceptedAt: new Date().toISOString(),
+      version: "1.0",
+      email: "demo@bryanportal.io.vn"
+    }));
+  } catch (err) {}
+  document.getElementById("auth-login-overlay")?.classList.add("hidden");
+  applyAuthenticatedUserToUI();
+  window.location.reload();
 }
 
 function openAuthLoginModal() {
@@ -98,9 +138,9 @@ function openAuthLoginModal() {
     termsCheck.checked = Boolean(localStorage.getItem("bryan_portal_terms_consent_v1"));
   }
 
-  if (inp) inp.value = (savedCreds && savedCreds.email) || localStorage.getItem(AUTH_EMAIL_KEY) || "";
-  if (pinInp) pinInp.value = (savedCreds && savedCreds.pin) || "";
-  if (remCheck) remCheck.checked = savedCreds ? true : true;
+  if (inp) inp.value = (savedCreds && savedCreds.email) || (isReadOnlyDemoMode() ? "" : (localStorage.getItem(AUTH_EMAIL_KEY) || ""));
+  if (pinInp) pinInp.value = "";
+  if (remCheck) remCheck.checked = Boolean(savedCreds && savedCreds.email);
   overlay.classList.remove("hidden");
   if (typeof lucide !== "undefined") lucide.createIcons();
 }
@@ -374,82 +414,75 @@ async function handleAuthLoginSubmit(e) {
   }
 
   let authenticatedUser = null;
+  let sessionToken = "";
+  let sessionExpiresAt = 0;
+  let calToken = "";
 
-  // Tài khoản Demo Sandbox: cho phép đăng nhập trực tiếp không phụ thuộc Google Sheets
-  if (email === "demo@bryanportal.io.vn" && pin === "123456") {
-    authenticatedUser = { email: "demo@bryanportal.io.vn", name: "Omni Demo (Phòng BD)", role: "USER" };
-  }
-
-  if (authenticatedUser) {
-    try {
-      localStorage.setItem("bryan_portal_terms_consent_v1", JSON.stringify({
-        acceptedAt: new Date().toISOString(),
-        version: "1.0",
-        email: authenticatedUser.email || email
-      }));
-    } catch (err) {}
-  }
-
-  // Nếu đã kết nối Google Sheets API -> Xác thực trực tiếp với tab Users trên Server
+  // Xác thực trực tiếp qua POST tới Code.gs để nhận Sliding Session Token (không dùng fallback cục bộ hay GET user_pin)
   const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
-  if (!authenticatedUser && apiUrl) {
-    try {
-      const sep = apiUrl.includes("?") ? "&" : "?";
-      const res = await fetch(`${apiUrl}${sep}action=login&user_email=${encodeURIComponent(email)}&user_pin=${encodeURIComponent(pin)}`);
-      const data = await res.json();
-      if (data && data.success && data.user) {
-        authenticatedUser = data.user;
-        try {
-          localStorage.setItem("bryan_portal_terms_consent_v1", JSON.stringify({
-            acceptedAt: new Date().toISOString(),
-            version: "1.0",
-            email: authenticatedUser.email || email
-          }));
-        } catch (err) {}
-      } else {
-        if (errEl) {
-          errEl.textContent = data?.error || "Sai Email hoặc Mã PIN, hoặc tài khoản chưa được cấp quyền.";
-          errEl.classList.remove("hidden");
-        }
-        return;
-      }
-    } catch (err) {
-      // Fallback sang local whitelist nếu mất mạng
+  if (!apiUrl) {
+    if (errEl) {
+      errEl.textContent = "Chưa cấu hình API_ENDPOINT để xác thực tài khoản thật. Bạn có thể dùng chế độ Xem Demo (Read-Only).";
+      errEl.classList.remove("hidden");
     }
+    return;
   }
 
-  if (!authenticatedUser) {
-    const localU = findLocalOmniUser(email);
-    if (!localU || String(localU.pin) !== String(pin)) {
+  try {
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      body: JSON.stringify({ action: "LOGIN", owner_email: email, owner_pin: pin })
+    });
+    const data = await res.json();
+    if (data && data.success && data.user && data.session_token) {
+      authenticatedUser = data.user;
+      sessionToken = data.session_token;
+      sessionExpiresAt = Number(data.expires_at || (Date.now() + 24 * 60 * 60 * 1000));
+      calToken = data.cal_token || "";
+      try {
+        localStorage.setItem("bryan_portal_terms_consent_v1", JSON.stringify({
+          acceptedAt: new Date().toISOString(),
+          version: "1.0",
+          email: authenticatedUser.email || email
+        }));
+      } catch (err) {}
+    } else {
       if (errEl) {
-        errEl.textContent = "Email chưa được Admin cấp quyền hoặc Mã PIN không chính xác.";
+        errEl.textContent = data?.error || "Sai Email hoặc Mã PIN, hoặc tài khoản chưa được cấp quyền.";
         errEl.classList.remove("hidden");
       }
       return;
     }
-    authenticatedUser = localU;
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = "Không kết nối được máy chủ xác thực. Vui lòng kiểm tra mạng hoặc thử chế độ Xem Demo (Read-Only).";
+      errEl.classList.remove("hidden");
+    }
+    return;
   }
 
+  localStorage.removeItem(AUTH_DEMO_MODE_KEY);
+  localStorage.removeItem("bryan_portal_current_user_pin");
   localStorage.setItem(AUTH_EMAIL_KEY, authenticatedUser.email.toLowerCase());
   localStorage.setItem(AUTH_NAME_KEY, authenticatedUser.name || "Nhân sự Omni");
-  localStorage.setItem(AUTH_PIN_KEY, pin);
   localStorage.setItem(AUTH_ROLE_KEY, authenticatedUser.role || "USER");
+  localStorage.setItem(AUTH_SESSION_TOKEN_KEY, sessionToken);
+  localStorage.setItem(AUTH_SESSION_EXPIRES_KEY, String(sessionExpiresAt));
+  if (calToken) localStorage.setItem(AUTH_CAL_TOKEN_KEY, calToken);
 
   const remCheck = document.getElementById("auth-remember-check");
   if (remCheck && remCheck.checked) {
-    localStorage.setItem(AUTH_REMEMBER_KEY, JSON.stringify({ email: authenticatedUser.email.toLowerCase(), pin }));
+    localStorage.setItem(AUTH_REMEMBER_KEY, JSON.stringify({ email: authenticatedUser.email.toLowerCase() }));
   } else {
     localStorage.removeItem(AUTH_REMEMBER_KEY);
   }
 
-  // Đồng bộ lại local whitelist với PIN vừa xác thực thành công từ Server (tránh PIN mặc định cũ đá văng khi reload)
   const localUsers = getLocalOmniUsers();
   const uIdx = localUsers.findIndex(u => u.email.toLowerCase() === authenticatedUser.email.toLowerCase());
   const syncedUser = {
     email: authenticatedUser.email.toLowerCase(),
     name: authenticatedUser.name || "Nhân sự Omni",
     role: authenticatedUser.role || "USER",
-    pin: pin,
     active: true
   };
   if (uIdx !== -1) localUsers[uIdx] = { ...localUsers[uIdx], ...syncedUser };
@@ -462,12 +495,26 @@ async function handleAuthLoginSubmit(e) {
 }
 
 async function logoutCurrentUser() {
-  if (typeof flushFullCloudSyncNow === "function") {
+  const email = getCurrentUserEmail();
+  const token = getCurrentSessionToken();
+  const isDemo = isReadOnlyDemoMode();
+  if (!isDemo && typeof flushFullCloudSyncNow === "function") {
     await flushFullCloudSyncNow();
   }
+  const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
+  if (!isDemo && apiUrl && token) {
+    fetch(apiUrl, {
+      method: "POST",
+      body: JSON.stringify({ action: "LOGOUT", owner_email: email, session_token: token })
+    }).catch(() => {});
+  }
+  localStorage.removeItem(AUTH_DEMO_MODE_KEY);
   localStorage.removeItem(AUTH_EMAIL_KEY);
   localStorage.removeItem(AUTH_NAME_KEY);
-  localStorage.removeItem(AUTH_PIN_KEY);
+  localStorage.removeItem(AUTH_SESSION_TOKEN_KEY);
+  localStorage.removeItem(AUTH_SESSION_EXPIRES_KEY);
+  localStorage.removeItem(AUTH_CAL_TOKEN_KEY);
+  localStorage.removeItem("bryan_portal_current_user_pin");
   localStorage.removeItem(AUTH_ROLE_KEY);
   openAuthLoginModal();
 }
@@ -517,13 +564,17 @@ function openChangePinModal() {
 
 function handleChangeOwnPin(e) {
   e.preventDefault();
+  if (isReadOnlyDemoMode()) {
+    showToast("Chế độ Demo chỉ xem (Read-Only): không hỗ trợ đổi Mã PIN.", true);
+    return;
+  }
   const oldPin = document.getElementById("pin-old-input").value.trim();
   const newPin = document.getElementById("pin-new-input").value.trim();
   const confirmPin = document.getElementById("pin-confirm-input").value.trim();
   const email = getCurrentUserEmail();
 
-  if (oldPin !== getCurrentUserPin()) {
-    showToast("Mã PIN hiện tại không đúng.", true);
+  if (!oldPin) {
+    showToast("Vui lòng nhập Mã PIN hiện tại.", true);
     return;
   }
   if (newPin !== confirmPin) {
@@ -531,20 +582,12 @@ function handleChangeOwnPin(e) {
     return;
   }
 
-  const users = getLocalOmniUsers();
-  const idx = users.findIndex(u => u.email.toLowerCase() === email);
-  if (idx !== -1) {
-    users[idx].pin = newPin;
-    saveLocalOmniUsers(users);
-  }
-  localStorage.setItem(AUTH_PIN_KEY, newPin);
-
   if (typeof postDataToGoogleSheets === "function") {
-    postDataToGoogleSheets({ action: "CHANGE_PIN", owner_email: email, owner_pin: oldPin, new_pin: newPin });
+    postDataToGoogleSheets({ action: "CHANGE_PIN", owner_email: email, old_pin: oldPin, new_pin: newPin });
   }
 
   document.getElementById("modal-change-pin").classList.add("hidden");
-  showToast("Đã cập nhật Mã PIN mới thành công!");
+  showToast("Đã gửi yêu cầu cập nhật Mã PIN mới lên máy chủ!");
 }
 
 // ---------------- ADMIN CẤP & QUẢN LÝ TÀI KHOẢN (10 NHÂN SỰ) ----------------
@@ -596,12 +639,22 @@ function openAdminUsersModal() {
   renderAdminUsersList();
   document.getElementById("modal-admin-users").classList.remove("hidden");
 
-  // Đồng bộ danh sách User mới nhất từ Google Sheets (kể cả danh sách chờ xóa 7 ngày)
-  if (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) {
-    const sep = API_ENDPOINT.includes("?") ? "&" : "?";
-    fetch(`${API_ENDPOINT}${sep}action=listUsers&user_email=${encodeURIComponent(getCurrentUserEmail())}&user_pin=${encodeURIComponent(getCurrentUserPin())}`)
+  // Đồng bộ danh sách User mới nhất từ Google Sheets qua POST Session Token
+  if (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT && getCurrentSessionToken()) {
+    fetch(API_ENDPOINT, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "LIST_USERS",
+        owner_email: getCurrentUserEmail(),
+        session_token: getCurrentSessionToken()
+      })
+    })
       .then(r => r.json())
       .then(data => {
+        if (data && data.status === 401) {
+          handleSessionExpired_(data.error);
+          return;
+        }
         if (data && data.success && Array.isArray(data.users)) {
           saveLocalOmniUsers(data.users);
           renderAdminUsersList();
@@ -779,11 +832,22 @@ function adminPurgeUserNow(email) {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
+  localStorage.removeItem("bryan_portal_current_user_pin");
   const existingEmail = localStorage.getItem(AUTH_EMAIL_KEY);
-  const existingPin = localStorage.getItem(AUTH_PIN_KEY);
-  const hasCloudApi = typeof API_ENDPOINT !== "undefined" && !!API_ENDPOINT;
-  const localU = existingEmail ? findLocalOmniUser(existingEmail) : null;
-  if (!existingEmail || !existingPin || (!hasCloudApi && (!localU || String(localU.pin) !== String(existingPin)))) {
+  const existingToken = localStorage.getItem(AUTH_SESSION_TOKEN_KEY);
+  const expiresAt = Number(localStorage.getItem(AUTH_SESSION_EXPIRES_KEY) || 0);
+  const inDemo = isReadOnlyDemoMode();
+
+  if (inDemo) {
+    applyAuthenticatedUserToUI();
+    return;
+  }
+
+  if (!existingEmail || !existingToken || (expiresAt && Date.now() > expiresAt)) {
+    if (existingToken && expiresAt && Date.now() > expiresAt) {
+      localStorage.removeItem(AUTH_SESSION_TOKEN_KEY);
+      localStorage.removeItem(AUTH_SESSION_EXPIRES_KEY);
+    }
     openAuthLoginModal();
   } else {
     applyAuthenticatedUserToUI();
@@ -794,11 +858,12 @@ window.addEventListener("DOMContentLoaded", () => {
 
 /* === js/demo-data.js === */
 // -------------------------------------------------------------
-// COMPREHENSIVE DEMO USER SANDBOX (demo@bryanportal.io.vn / PIN: 123456)
+// COMPREHENSIVE READ-ONLY DEMO SANDBOX (isolated from real state)
 // -------------------------------------------------------------
 const DEMO_USER_EMAIL = "demo@bryanportal.io.vn";
 
 function isDemoUser(email) {
+  if (!email && typeof isReadOnlyDemoMode === "function" && isReadOnlyDemoMode()) return true;
   const target = (email || (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "").trim().toLowerCase();
   return target === DEMO_USER_EMAIL;
 }
@@ -1086,20 +1151,26 @@ function buildDemoOnboardingList() {
 }
 
 function applyDemoModeUiBadges() {
+  const inDemo = isDemoUser();
   const btn = document.getElementById("btn-reset-demo");
-  if (btn) btn.classList.toggle("hidden", !isDemoUser());
+  if (btn) btn.classList.toggle("hidden", !inDemo);
+  let banner = document.getElementById("demo-readonly-banner");
+  if (inDemo && !banner) {
+    banner = document.createElement("div");
+    banner.id = "demo-readonly-banner";
+    banner.className = "fixed bottom-3 left-1/2 -translate-x-1/2 z-[9990] px-3.5 py-1.5 rounded-full bg-amber-500/95 text-slate-950 text-[11px] font-extrabold shadow-lg flex items-center gap-2 backdrop-blur-sm border border-amber-300";
+    banner.innerHTML = `<span>👁️ CHẾ ĐỘ DEMO (READ-ONLY) — Không ghi vào dữ liệu thật</span><button type="button" onclick="logoutCurrentUser()" class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] hover:bg-slate-800">Đăng nhập thật</button>`;
+    document.body.appendChild(banner);
+  } else if (banner) {
+    banner.classList.toggle("hidden", !inDemo);
+  }
 }
 
 function resetDemoWorkspaceData() {
   if (!isDemoUser()) return;
-  const demoState = buildDemoStateSnapshot();
-  const demoOb = buildDemoOnboardingList();
-  const stateKey = typeof getUserStateStorageKey === "function" ? getUserStateStorageKey() : `bryan_portal_state_v2_${DEMO_USER_EMAIL}`;
-  const obKey = typeof getOnboardingStorageKey === "function" ? getOnboardingStorageKey() : `bryan_onboarding_list_${DEMO_USER_EMAIL}`;
-  localStorage.setItem(stateKey, JSON.stringify(demoState));
-  localStorage.setItem(obKey, JSON.stringify(demoOb));
-  if (typeof showToast === "function") showToast("✓ Đã khôi phục dữ liệu Demo về trạng thái ban đầu!");
-  setTimeout(() => window.location.reload(), 400);
+  localStorage.removeItem("bryan_portal_demo_readonly_v1");
+  if (typeof showToast === "function") showToast("✓ Đã khôi phục dữ liệu Demo Read-Only về trạng thái ban đầu!");
+  setTimeout(() => window.location.reload(), 300);
 }
 
 ;
@@ -1260,6 +1331,9 @@ let state = {
 const DEFAULT_SAMPLE_STATE_JSON = JSON.stringify(state);
 
 function getUserStateStorageKey() {
+  if (typeof isDemoUser === "function" && isDemoUser()) {
+    return "bryan_portal_demo_readonly_v1";
+  }
   const email = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
   return IS_LOCAL_PREVIEW
     ? `bryan_portal_preview_state_v2_${email}`
@@ -1267,13 +1341,15 @@ function getUserStateStorageKey() {
 }
 
 function isBryanLegacyUser() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return false;
   return localStorage.getItem("bryan_portal_legacy_migration") === "1";
 }
 
-// Nạp state cô lập theo email người dùng (Local Preview dùng kho riêng biệt hoàn toàn)
+// Nạp state cô lập theo email người dùng (Demo Read-Only luôn khởi tạo từ snapshot mẫu tách biệt hoàn toàn)
 const userStateKey = getUserStateStorageKey();
-const savedStateRaw = localStorage.getItem(userStateKey) || (!IS_LOCAL_PREVIEW && isBryanLegacyUser() ? localStorage.getItem("bryan_portal_state_v2") : null);
-if (!savedStateRaw && typeof isDemoUser === "function" && isDemoUser() && typeof buildDemoStateSnapshot === "function") {
+const isDemoStartup = typeof isDemoUser === "function" && isDemoUser();
+const savedStateRaw = isDemoStartup ? null : (localStorage.getItem(userStateKey) || (!IS_LOCAL_PREVIEW && isBryanLegacyUser() ? localStorage.getItem("bryan_portal_state_v2") : null));
+if (isDemoStartup && typeof buildDemoStateSnapshot === "function") {
   state = buildDemoStateSnapshot();
 } else if (!savedStateRaw && !isBryanLegacyUser()) {
   // Nhân sự mới phòng Omni khởi đầu với workspace trống sạch sẽ
@@ -1345,15 +1421,15 @@ async function flushFullCloudSyncNow() {
   if (IS_LOCAL_PREVIEW) return;
   if (!API_ENDPOINT || !hasCompletedInitialCloudSync || (typeof isDemoUser === "function" && isDemoUser())) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-  if (!userEmail || !userPin) return;
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   clearTimeout(cloudSyncTimer);
 
   const slicesMap = getCurrentCloudSlicesMap();
   const payload = {
     action: "SYNC_FULL_STATE",
     owner_email: userEmail,
-    owner_pin: userPin
+    session_token: sessionToken
   };
   const changedKeys = [];
   const nextSnapshots = {};
@@ -1375,6 +1451,10 @@ async function flushFullCloudSyncNow() {
       body: JSON.stringify(payload)
     });
     const data = await res.json().catch(() => null);
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (data && data.status === 403 && typeof showToast === "function") {
       showToast("Chưa lưu được lên Google Sheets (403 - hãy kiểm tra Code.gs đã Deploy bản mới chưa).", true);
       return;
@@ -1388,11 +1468,11 @@ async function flushFullCloudSyncNow() {
 }
 
 function scheduleFullCloudSync() {
-  if (IS_LOCAL_PREVIEW) return;
+  if (IS_LOCAL_PREVIEW || (typeof isDemoUser === "function" && isDemoUser())) return;
   if (!API_ENDPOINT || !hasCompletedInitialCloudSync) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-  if (!userEmail || !userPin) return;
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     flushFullCloudSyncNow();
@@ -1400,6 +1480,15 @@ function scheduleFullCloudSync() {
 }
 
 function saveStateStorage() {
+  if (typeof isDemoUser === "function" && isDemoUser()) {
+    // Chế độ Demo Read-Only: không ghi vào state thật và không đẩy lên Cloud
+    if (!window._demoReadOnlyToastShown && typeof showToast === "function") {
+      window._demoReadOnlyToastShown = true;
+      showToast("Chế độ Demo chỉ xem (Read-Only): thay đổi tạm thời không lưu vào dữ liệu thật.");
+      setTimeout(() => { window._demoReadOnlyToastShown = false; }, 5000);
+    }
+    return;
+  }
   localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
   scheduleFullCloudSync();
 }
@@ -1677,13 +1766,26 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false
 
   try {
     const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-    const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-    const sep = API_ENDPOINT.includes("?") ? "&" : "?";
-    const res = await fetch(`${API_ENDPOINT}${sep}action=getData&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}`);
+    const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+    if (!userEmail || !sessionToken) return;
+    const res = await fetch(API_ENDPOINT, {
+      method: "POST",
+      body: JSON.stringify({ action: "GET_DATA", owner_email: userEmail, session_token: sessionToken })
+    });
     const data = await res.json();
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (data && data.status === 403) {
       showToast(data.error || "Tài khoản không có quyền truy cập.", true);
       return;
+    }
+    if (data && data.expires_at && typeof AUTH_SESSION_EXPIRES_KEY !== "undefined") {
+      localStorage.setItem(AUTH_SESSION_EXPIRES_KEY, String(data.expires_at));
+    }
+    if (data && data.cal_token && typeof AUTH_CAL_TOKEN_KEY !== "undefined") {
+      localStorage.setItem(AUTH_CAL_TOKEN_KEY, String(data.cal_token));
     }
 
     if (Array.isArray(data.merchants)) state.merchants = data.merchants;
@@ -1692,6 +1794,9 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false
     if (Array.isArray(data.tasks)) state.tasks = data.tasks;
     if (Array.isArray(data.meetings)) state.meetings = data.meetings;
     if (Array.isArray(data.folders)) state.folders = data.folders;
+    if (typeof restoreConfiguredLeadsSheetUrlFromState === "function") {
+      restoreConfiguredLeadsSheetUrlFromState();
+    }
     if (Array.isArray(data.onboarding) && typeof onboardingList !== "undefined") {
       onboardingList = data.onboarding;
       if (typeof saveOnboardingStorage === "function") saveOnboardingStorage(true);
@@ -1761,16 +1866,27 @@ async function resetLocalPreviewData() {
 }
 
 async function postDataToGoogleSheets(payload) {
-  if (IS_LOCAL_PREVIEW) return;
+  if (IS_LOCAL_PREVIEW || (typeof isDemoUser === "function" && isDemoUser())) return;
   if (!API_ENDPOINT) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   try {
     const res = await fetch(API_ENDPOINT, {
       method: "POST",
-      body: JSON.stringify({ owner_email: userEmail, owner_pin: userPin, ...payload })
+      body: JSON.stringify({ owner_email: userEmail, session_token: sessionToken, ...payload })
     });
     const data = await res.json().catch(() => null);
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
+    if (data && data.session_token && typeof AUTH_SESSION_TOKEN_KEY !== "undefined") {
+      localStorage.setItem(AUTH_SESSION_TOKEN_KEY, String(data.session_token));
+    }
+    if (data && data.expires_at && typeof AUTH_SESSION_EXPIRES_KEY !== "undefined") {
+      localStorage.setItem(AUTH_SESSION_EXPIRES_KEY, String(data.expires_at));
+    }
     if (data && data.status === 403 && typeof showToast === "function") {
       showToast(data.error || "Không có quyền ghi dữ liệu lên Google Sheets (403).", true);
       return;
@@ -13405,12 +13521,14 @@ window.addEventListener("DOMContentLoaded", () => {
 // ĐỒNG BỘ GOOGLE CALENDAR & APPLE CALENDAR (KHÔNG CẦN UP FILE)
 // -------------------------------------------------------------
 function getCalendarSubscribeUrl() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return "";
   const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
   if (!apiUrl) return "";
   const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const pin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
+  const calToken = typeof getCurrentCalendarToken === "function" ? getCurrentCalendarToken() : "";
+  if (!email || !calToken) return "";
   const sep = apiUrl.includes("?") ? "&" : "?";
-  return `${apiUrl}${sep}action=ics&user_email=${encodeURIComponent(email)}&user_pin=${encodeURIComponent(pin)}`;
+  return `${apiUrl}${sep}action=ics&user_email=${encodeURIComponent(email)}&cal_token=${encodeURIComponent(calToken)}`;
 }
 
 function ensureCalendarSyncModal() {
@@ -13470,6 +13588,10 @@ function copyCalendarSubscribeLink() {
 }
 
 async function syncWithGoogleCalendarNow() {
+  if (typeof isDemoUser === "function" && isDemoUser()) {
+    showToast("Chế độ Demo chỉ xem (Read-Only): không đồng bộ ghi Google Calendar.");
+    return;
+  }
   if (typeof IS_LOCAL_PREVIEW !== "undefined" && IS_LOCAL_PREVIEW) {
     showToast("Đang ở Bản Xem Trước (Local): Đồng bộ ghi Google Calendar được tạm khóa để bảo vệ dữ liệu thật.");
     return;
@@ -13483,10 +13605,20 @@ async function syncWithGoogleCalendarNow() {
   if (btn) { btn.disabled = true; btn.textContent = "Đang đồng bộ..."; }
   try {
     const email = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-    const pin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-    const sep = apiUrl.includes("?") ? "&" : "?";
-    const res = await fetch(`${apiUrl}${sep}action=syncGoogleCalendar&user_email=${encodeURIComponent(email)}&user_pin=${encodeURIComponent(pin)}`);
+    const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "SYNC_GOOGLE_CALENDAR",
+        owner_email: email,
+        session_token: sessionToken
+      })
+    });
     const data = await res.json();
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (data && data.success && Array.isArray(data.meetings)) {
       state.meetings = data.meetings;
       localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
@@ -13839,8 +13971,59 @@ function mapBportalStageToSheetStage(stage, isPaused) {
   return "Connected";
 }
 
+const SYS_LEADS_SHEET_CONFIG_ID = "__sys_leads_sheet_url__";
+
+function getConfiguredLeadsSheetUrl() {
+  const fromLocal = (localStorage.getItem("bportal_leads_sheet_url") || "").trim();
+  if (fromLocal) return fromLocal;
+  if (typeof state !== "undefined" && state && Array.isArray(state.folders)) {
+    const rec = state.folders.find(f => f && f.id === SYS_LEADS_SHEET_CONFIG_ID);
+    if (rec && rec.path) return String(rec.path).trim();
+  }
+  return "";
+}
+
+function saveConfiguredLeadsSheetUrl(rawUrl) {
+  const cleanUrl = String(rawUrl || "").trim();
+  if (!cleanUrl) return;
+  localStorage.setItem("bportal_leads_sheet_url", cleanUrl);
+  if (typeof isDemoUser === "function" && isDemoUser()) return;
+  if (typeof state === "undefined" || !state) return;
+  if (!Array.isArray(state.folders)) state.folders = [];
+  const existing = state.folders.find(f => f && f.id === SYS_LEADS_SHEET_CONFIG_ID);
+  if (existing) {
+    if (existing.path === cleanUrl) return;
+    existing.path = cleanUrl;
+  } else {
+    state.folders.push({
+      id: SYS_LEADS_SHEET_CONFIG_ID,
+      merchant_id: "__sys_config__",
+      title: "Leads Sheet URL",
+      path: cleanUrl,
+      note: "BPortal Cloud Config — đồng bộ Link Google Sheet Leads đa thiết bị"
+    });
+  }
+  if (typeof saveStateStorage === "function") saveStateStorage();
+}
+
+function restoreConfiguredLeadsSheetUrlFromState() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return;
+  if (typeof state === "undefined" || !state || !Array.isArray(state.folders)) return;
+  const rec = state.folders.find(f => f && f.id === SYS_LEADS_SHEET_CONFIG_ID && f.path);
+  const localUrl = (localStorage.getItem("bportal_leads_sheet_url") || "").trim();
+  if (rec && rec.path) {
+    const cloudUrl = String(rec.path).trim();
+    if (cloudUrl && cloudUrl !== localUrl) {
+      localStorage.setItem("bportal_leads_sheet_url", cloudUrl);
+    }
+  } else if (localUrl) {
+    // Máy hiện tại đã có Link Sheet từ trước nhưng Cloud chưa có -> tự đẩy lên Cloud cho các máy khác
+    saveConfiguredLeadsSheetUrl(localUrl);
+  }
+}
+
 function getConfiguredLeadsSheetTarget() {
-  const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
+  const savedUrl = getConfiguredLeadsSheetUrl();
   const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   const gidMatch = savedUrl.match(/gid=(\d+)/);
   if (idMatch) {
@@ -13892,8 +14075,8 @@ async function syncPipelineDealsFromSheet(silent = false) {
   const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
   if (!apiUrl) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-  if (!userEmail) return;
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   const target = getConfiguredLeadsSheetTarget();
   if (!target.sheetId) {
     if (!silent && typeof showToast === "function") {
@@ -13904,10 +14087,21 @@ async function syncPipelineDealsFromSheet(silent = false) {
   _isSyncingPipeline = true;
 
   try {
-    const sep = apiUrl.includes("?") ? "&" : "?";
-    const url = `${apiUrl}${sep}action=getExternalLeads&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}&sheet_id=${encodeURIComponent(target.sheetId)}&gid=${encodeURIComponent(target.gid)}`;
-    const res = await fetch(url);
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "GET_EXTERNAL_LEADS",
+        owner_email: userEmail,
+        session_token: sessionToken,
+        sheet_id: target.sheetId,
+        gid: target.gid
+      })
+    });
     const data = await res.json();
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (!data || !data.success || !Array.isArray(data.leads)) {
       if (!silent && typeof showToast === "function") {
         showToast("Chưa kéo được Leads từ Sheet (hãy kiểm tra đã cập nhật Code.gs lên Apps Script chưa).", true);
@@ -15770,7 +15964,11 @@ function ensureImportLeadsModal() {
 function openImportLeadsModal() {
   ensureImportLeadsModal();
   const urlEl = document.getElementById("imp-sheet-url");
-  if (urlEl) urlEl.value = localStorage.getItem("bportal_leads_sheet_url") || "";
+  if (urlEl) {
+    urlEl.value = typeof getConfiguredLeadsSheetUrl === "function"
+      ? getConfiguredLeadsSheetUrl()
+      : (localStorage.getItem("bportal_leads_sheet_url") || "");
+  }
   document.getElementById("modal-import-leads").classList.remove("hidden");
   if (typeof lucide !== "undefined") lucide.createIcons();
 }
@@ -15822,7 +16020,14 @@ async function fetchLeadsFromLinkedSheet() {
     if (typeof showToast === "function") showToast("Vui lòng dán link Google Sheet trước.", true);
     return;
   }
-  localStorage.setItem("bportal_leads_sheet_url", rawUrl);
+  if (typeof saveConfiguredLeadsSheetUrl === "function") {
+    saveConfiguredLeadsSheetUrl(rawUrl);
+  } else {
+    localStorage.setItem("bportal_leads_sheet_url", rawUrl);
+  }
+  if (typeof syncPipelineDealsFromSheet === "function") {
+    syncPipelineDealsFromSheet(true);
+  }
   const csvUrl = buildGoogleSheetCsvUrl(rawUrl);
   try {
     const res = await fetch(csvUrl);

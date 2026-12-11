@@ -153,6 +153,9 @@ let state = {
 const DEFAULT_SAMPLE_STATE_JSON = JSON.stringify(state);
 
 function getUserStateStorageKey() {
+  if (typeof isDemoUser === "function" && isDemoUser()) {
+    return "bryan_portal_demo_readonly_v1";
+  }
   const email = (typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "") || "guest";
   return IS_LOCAL_PREVIEW
     ? `bryan_portal_preview_state_v2_${email}`
@@ -160,13 +163,15 @@ function getUserStateStorageKey() {
 }
 
 function isBryanLegacyUser() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return false;
   return localStorage.getItem("bryan_portal_legacy_migration") === "1";
 }
 
-// Nạp state cô lập theo email người dùng (Local Preview dùng kho riêng biệt hoàn toàn)
+// Nạp state cô lập theo email người dùng (Demo Read-Only luôn khởi tạo từ snapshot mẫu tách biệt hoàn toàn)
 const userStateKey = getUserStateStorageKey();
-const savedStateRaw = localStorage.getItem(userStateKey) || (!IS_LOCAL_PREVIEW && isBryanLegacyUser() ? localStorage.getItem("bryan_portal_state_v2") : null);
-if (!savedStateRaw && typeof isDemoUser === "function" && isDemoUser() && typeof buildDemoStateSnapshot === "function") {
+const isDemoStartup = typeof isDemoUser === "function" && isDemoUser();
+const savedStateRaw = isDemoStartup ? null : (localStorage.getItem(userStateKey) || (!IS_LOCAL_PREVIEW && isBryanLegacyUser() ? localStorage.getItem("bryan_portal_state_v2") : null));
+if (isDemoStartup && typeof buildDemoStateSnapshot === "function") {
   state = buildDemoStateSnapshot();
 } else if (!savedStateRaw && !isBryanLegacyUser()) {
   // Nhân sự mới phòng Omni khởi đầu với workspace trống sạch sẽ
@@ -238,15 +243,15 @@ async function flushFullCloudSyncNow() {
   if (IS_LOCAL_PREVIEW) return;
   if (!API_ENDPOINT || !hasCompletedInitialCloudSync || (typeof isDemoUser === "function" && isDemoUser())) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-  if (!userEmail || !userPin) return;
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   clearTimeout(cloudSyncTimer);
 
   const slicesMap = getCurrentCloudSlicesMap();
   const payload = {
     action: "SYNC_FULL_STATE",
     owner_email: userEmail,
-    owner_pin: userPin
+    session_token: sessionToken
   };
   const changedKeys = [];
   const nextSnapshots = {};
@@ -268,6 +273,10 @@ async function flushFullCloudSyncNow() {
       body: JSON.stringify(payload)
     });
     const data = await res.json().catch(() => null);
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (data && data.status === 403 && typeof showToast === "function") {
       showToast("Chưa lưu được lên Google Sheets (403 - hãy kiểm tra Code.gs đã Deploy bản mới chưa).", true);
       return;
@@ -281,11 +290,11 @@ async function flushFullCloudSyncNow() {
 }
 
 function scheduleFullCloudSync() {
-  if (IS_LOCAL_PREVIEW) return;
+  if (IS_LOCAL_PREVIEW || (typeof isDemoUser === "function" && isDemoUser())) return;
   if (!API_ENDPOINT || !hasCompletedInitialCloudSync) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-  if (!userEmail || !userPin) return;
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     flushFullCloudSyncNow();
@@ -293,6 +302,15 @@ function scheduleFullCloudSync() {
 }
 
 function saveStateStorage() {
+  if (typeof isDemoUser === "function" && isDemoUser()) {
+    // Chế độ Demo Read-Only: không ghi vào state thật và không đẩy lên Cloud
+    if (!window._demoReadOnlyToastShown && typeof showToast === "function") {
+      window._demoReadOnlyToastShown = true;
+      showToast("Chế độ Demo chỉ xem (Read-Only): thay đổi tạm thời không lưu vào dữ liệu thật.");
+      setTimeout(() => { window._demoReadOnlyToastShown = false; }, 5000);
+    }
+    return;
+  }
   localStorage.setItem(getUserStateStorageKey(), JSON.stringify(state));
   scheduleFullCloudSync();
 }
@@ -570,13 +588,26 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false
 
   try {
     const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-    const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-    const sep = API_ENDPOINT.includes("?") ? "&" : "?";
-    const res = await fetch(`${API_ENDPOINT}${sep}action=getData&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}`);
+    const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+    if (!userEmail || !sessionToken) return;
+    const res = await fetch(API_ENDPOINT, {
+      method: "POST",
+      body: JSON.stringify({ action: "GET_DATA", owner_email: userEmail, session_token: sessionToken })
+    });
     const data = await res.json();
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (data && data.status === 403) {
       showToast(data.error || "Tài khoản không có quyền truy cập.", true);
       return;
+    }
+    if (data && data.expires_at && typeof AUTH_SESSION_EXPIRES_KEY !== "undefined") {
+      localStorage.setItem(AUTH_SESSION_EXPIRES_KEY, String(data.expires_at));
+    }
+    if (data && data.cal_token && typeof AUTH_CAL_TOKEN_KEY !== "undefined") {
+      localStorage.setItem(AUTH_CAL_TOKEN_KEY, String(data.cal_token));
     }
 
     if (Array.isArray(data.merchants)) state.merchants = data.merchants;
@@ -585,6 +616,9 @@ async function syncDataFromGoogleSheets(forcePreviewPull = false, silent = false
     if (Array.isArray(data.tasks)) state.tasks = data.tasks;
     if (Array.isArray(data.meetings)) state.meetings = data.meetings;
     if (Array.isArray(data.folders)) state.folders = data.folders;
+    if (typeof restoreConfiguredLeadsSheetUrlFromState === "function") {
+      restoreConfiguredLeadsSheetUrlFromState();
+    }
     if (Array.isArray(data.onboarding) && typeof onboardingList !== "undefined") {
       onboardingList = data.onboarding;
       if (typeof saveOnboardingStorage === "function") saveOnboardingStorage(true);
@@ -654,16 +688,27 @@ async function resetLocalPreviewData() {
 }
 
 async function postDataToGoogleSheets(payload) {
-  if (IS_LOCAL_PREVIEW) return;
+  if (IS_LOCAL_PREVIEW || (typeof isDemoUser === "function" && isDemoUser())) return;
   if (!API_ENDPOINT) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   try {
     const res = await fetch(API_ENDPOINT, {
       method: "POST",
-      body: JSON.stringify({ owner_email: userEmail, owner_pin: userPin, ...payload })
+      body: JSON.stringify({ owner_email: userEmail, session_token: sessionToken, ...payload })
     });
     const data = await res.json().catch(() => null);
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
+    if (data && data.session_token && typeof AUTH_SESSION_TOKEN_KEY !== "undefined") {
+      localStorage.setItem(AUTH_SESSION_TOKEN_KEY, String(data.session_token));
+    }
+    if (data && data.expires_at && typeof AUTH_SESSION_EXPIRES_KEY !== "undefined") {
+      localStorage.setItem(AUTH_SESSION_EXPIRES_KEY, String(data.expires_at));
+    }
     if (data && data.status === 403 && typeof showToast === "function") {
       showToast(data.error || "Không có quyền ghi dữ liệu lên Google Sheets (403).", true);
       return;

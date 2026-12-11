@@ -331,8 +331,59 @@ function mapBportalStageToSheetStage(stage, isPaused) {
   return "Connected";
 }
 
+const SYS_LEADS_SHEET_CONFIG_ID = "__sys_leads_sheet_url__";
+
+function getConfiguredLeadsSheetUrl() {
+  const fromLocal = (localStorage.getItem("bportal_leads_sheet_url") || "").trim();
+  if (fromLocal) return fromLocal;
+  if (typeof state !== "undefined" && state && Array.isArray(state.folders)) {
+    const rec = state.folders.find(f => f && f.id === SYS_LEADS_SHEET_CONFIG_ID);
+    if (rec && rec.path) return String(rec.path).trim();
+  }
+  return "";
+}
+
+function saveConfiguredLeadsSheetUrl(rawUrl) {
+  const cleanUrl = String(rawUrl || "").trim();
+  if (!cleanUrl) return;
+  localStorage.setItem("bportal_leads_sheet_url", cleanUrl);
+  if (typeof isDemoUser === "function" && isDemoUser()) return;
+  if (typeof state === "undefined" || !state) return;
+  if (!Array.isArray(state.folders)) state.folders = [];
+  const existing = state.folders.find(f => f && f.id === SYS_LEADS_SHEET_CONFIG_ID);
+  if (existing) {
+    if (existing.path === cleanUrl) return;
+    existing.path = cleanUrl;
+  } else {
+    state.folders.push({
+      id: SYS_LEADS_SHEET_CONFIG_ID,
+      merchant_id: "__sys_config__",
+      title: "Leads Sheet URL",
+      path: cleanUrl,
+      note: "BPortal Cloud Config — đồng bộ Link Google Sheet Leads đa thiết bị"
+    });
+  }
+  if (typeof saveStateStorage === "function") saveStateStorage();
+}
+
+function restoreConfiguredLeadsSheetUrlFromState() {
+  if (typeof isDemoUser === "function" && isDemoUser()) return;
+  if (typeof state === "undefined" || !state || !Array.isArray(state.folders)) return;
+  const rec = state.folders.find(f => f && f.id === SYS_LEADS_SHEET_CONFIG_ID && f.path);
+  const localUrl = (localStorage.getItem("bportal_leads_sheet_url") || "").trim();
+  if (rec && rec.path) {
+    const cloudUrl = String(rec.path).trim();
+    if (cloudUrl && cloudUrl !== localUrl) {
+      localStorage.setItem("bportal_leads_sheet_url", cloudUrl);
+    }
+  } else if (localUrl) {
+    // Máy hiện tại đã có Link Sheet từ trước nhưng Cloud chưa có -> tự đẩy lên Cloud cho các máy khác
+    saveConfiguredLeadsSheetUrl(localUrl);
+  }
+}
+
 function getConfiguredLeadsSheetTarget() {
-  const savedUrl = localStorage.getItem("bportal_leads_sheet_url") || "";
+  const savedUrl = getConfiguredLeadsSheetUrl();
   const idMatch = savedUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
   const gidMatch = savedUrl.match(/gid=(\d+)/);
   if (idMatch) {
@@ -384,8 +435,8 @@ async function syncPipelineDealsFromSheet(silent = false) {
   const apiUrl = (typeof API_ENDPOINT !== "undefined" && API_ENDPOINT) ? API_ENDPOINT : (localStorage.getItem("bryan_portal_api") || "");
   if (!apiUrl) return;
   const userEmail = typeof getCurrentUserEmail === "function" ? getCurrentUserEmail() : "";
-  const userPin = typeof getCurrentUserPin === "function" ? getCurrentUserPin() : "";
-  if (!userEmail) return;
+  const sessionToken = typeof getCurrentSessionToken === "function" ? getCurrentSessionToken() : "";
+  if (!userEmail || !sessionToken) return;
   const target = getConfiguredLeadsSheetTarget();
   if (!target.sheetId) {
     if (!silent && typeof showToast === "function") {
@@ -396,10 +447,21 @@ async function syncPipelineDealsFromSheet(silent = false) {
   _isSyncingPipeline = true;
 
   try {
-    const sep = apiUrl.includes("?") ? "&" : "?";
-    const url = `${apiUrl}${sep}action=getExternalLeads&user_email=${encodeURIComponent(userEmail)}&user_pin=${encodeURIComponent(userPin)}&sheet_id=${encodeURIComponent(target.sheetId)}&gid=${encodeURIComponent(target.gid)}`;
-    const res = await fetch(url);
+    const res = await fetch(apiUrl, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "GET_EXTERNAL_LEADS",
+        owner_email: userEmail,
+        session_token: sessionToken,
+        sheet_id: target.sheetId,
+        gid: target.gid
+      })
+    });
     const data = await res.json();
+    if (data && data.status === 401 && typeof handleSessionExpired_ === "function") {
+      handleSessionExpired_(data.error);
+      return;
+    }
     if (!data || !data.success || !Array.isArray(data.leads)) {
       if (!silent && typeof showToast === "function") {
         showToast("Chưa kéo được Leads từ Sheet (hãy kiểm tra đã cập nhật Code.gs lên Apps Script chưa).", true);
