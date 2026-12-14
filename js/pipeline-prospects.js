@@ -193,7 +193,8 @@ function buildNormalizedProspect(rawObj, fallbackIdx) {
     tax_is_active: typeof rawObj.tax_is_active === "boolean" ? rawObj.tax_is_active : null
   };
 
-  baseProspect.opener_raw = rawObj.opener_raw || extractOpenerFromNotes(notes, baseProspect);
+  const legacyOpener = !rawObj.opener_raw || /^Hi anh\/chị,\s*lại là em Trí bên Payoo đây\s*:d/i.test(rawObj.opener_raw) || /verified\s*:|\(đề\s*xuất\)/i.test(rawObj.opener_raw);
+  baseProspect.opener_raw = legacyOpener ? extractOpenerFromNotes(notes, baseProspect) : rawObj.opener_raw;
   return baseProspect;
 }
 
@@ -359,7 +360,7 @@ function ensurePipelineProspectsState() {
       const fixed = normalizeProspectTaxCode(p.tax_code);
       if (fixed) p.tax_code = fixed;
     }
-    if (!p.opener_raw) {
+    if (!p.opener_raw || /^Hi anh\/chị,\s*lại là em Trí bên Payoo đây\s*:d/i.test(p.opener_raw) || /verified\s*:|\(đề\s*xuất\)/i.test(p.opener_raw)) {
       p.opener_raw = extractOpenerFromNotes(p.notes, p);
     }
   });
