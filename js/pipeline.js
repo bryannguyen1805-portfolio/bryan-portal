@@ -903,6 +903,7 @@ function ensureDealModal() {
           <div class="flex items-center gap-1.5">
             <button type="button" id="btn-deal-pause" onclick="pauseDealFromModal()" class="hidden h-9 inline-flex items-center px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold">Tạm dừng</button>
             <button type="button" id="btn-deal-hibernate" onclick="hibernateDealFromModal(60)" class="hidden h-9 inline-flex items-center px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold" title="Ngừng nhắc và tự động hẹn mở lại sau 60 ngày">Ngủ đông 60d</button>
+            <button type="button" id="btn-deal-bstudio" onclick="exportDealBriefToBStudio()" class="h-9 inline-flex items-center px-3 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold" title="Tạo file 00_brief.md để đưa vào HinhAnhLamSlide làm Proposal Payoo">Xuất Brief → BStudio</button>
           </div>
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" onclick="closeDealModal()" class="h-9 inline-flex items-center px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Hủy</button>
@@ -913,6 +914,52 @@ function ensureDealModal() {
     </div>
   `;
   document.body.appendChild(el);
+}
+
+function exportDealBriefToBStudio() {
+  const brand = String(document.getElementById("deal-brand")?.value || "").trim() || "Merchant";
+  const legal = String(document.getElementById("deal-legal-name")?.value || "").trim();
+  const mst = String(document.getElementById("deal-tax-code")?.value || "").trim();
+  const address = String(document.getElementById("deal-address")?.value || "").trim();
+  const contact = String(document.getElementById("deal-contact-name")?.value || "").trim();
+  const phone = String(document.getElementById("deal-phone")?.value || "").trim();
+  const model = String(document.getElementById("deal-model")?.value || "").trim();
+  const nextAction = String(document.getElementById("deal-next-action")?.value || "").trim();
+  const notes = String(document.getElementById("deal-note")?.value || "").trim();
+
+  const slug = brand.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "merchant";
+  const briefMd = [
+    `# BRIEF PROPOSAL PAYOO (NỘI BỘ / CONFIDENTIAL) — ${brand}`,
+    `- **Thương hiệu:** ${brand}`,
+    legal ? `- **Pháp nhân:** ${legal}` : null,
+    mst ? `- **MST:** ${mst}` : null,
+    address ? `- **Địa chỉ:** ${address}` : null,
+    (contact || phone) ? `- **Người liên hệ / Ra quyết định:** ${[contact, phone].filter(Boolean).join(" · ")}` : null,
+    `- **Giải pháp Payoo trọng tâm:** ${model || "Trả góp 0% đa ngân hàng + QR Global + SmartPOS"}`,
+    nextAction ? `- **Mục tiêu buổi gặp:** ${nextAction}` : null,
+    notes ? `- **Bối cảnh / Ghi chú:**\n${notes}` : null,
+    "",
+    "## Yêu cầu BStudio (HinhAnhLamSlide)",
+    "- Dựng Proposal thương hiệu Payoo (tuyệt đối không đưa dữ liệu này lên Portfolio hay ChatGPT dùng chung).",
+    "- Nhấn mạnh đòn bẩy **Trả góp 0% đa ngân hàng** & **QR Global** + đối soát tự động đa điểm bán.",
+    "- Slide cuối gắn QR danh thiếp số `card.html`."
+  ].filter(Boolean).join("\n");
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(briefMd).catch(() => {});
+  }
+  const blob = new Blob([briefMd], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `00_brief_${slug}.md`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  if (typeof showToast === "function") {
+    showToast(`Đã tải 00_brief_${slug}.md & copy Brief vào clipboard để thả vào HinhAnhLamSlide!`);
+  }
 }
 
 function lookupDealTaxCode() {

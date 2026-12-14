@@ -540,15 +540,137 @@ function sendBportalAccountHandoverEmail(targetUser, adminEmail) {
   }
 }
 
+const SESSION_IDLE_TTL_MS = 24 * 60 * 60 * 1000; // 24 giờ không hoạt động (Sliding Session)
+const SESSION_MAX_TTL_MS = 7 * 24 * 60 * 60 * 1000; // Trần tối đa 7 ngày trước khi bắt buộc đăng nhập lại
+
+function generateRandomToken_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+}
+
+function issueSessionToken_(user) {
+  const props = PropertiesService.getScriptProperties();
+  const now = Date.now();
+  const token = generateRandomToken_();
+  const record = {
+    email: String(user.email || "").trim().toLowerCase(),
+    name: user.name || "Nhân sự Omni",
+    role: String(user.role || "USER").toUpperCase(),
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: now + SESSION_IDLE_TTL_MS,
+    maxExpiresAt: now + SESSION_MAX_TTL_MS
+  };
+  props.setProperty("SESS_" + token, JSON.stringify(record));
+  return {
+    session_token: token,
+    expires_at: record.expiresAt,
+    max_expires_at: record.maxExpiresAt
+  };
+}
+
+function verifySessionToken_(ss, email, token) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanToken = String(token || "").trim();
+  if (!cleanEmail || !cleanToken) return null;
+
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty("SESS_" + cleanToken);
+  if (!raw) return null;
+
+  let rec = null;
+  try { rec = JSON.parse(raw); } catch (err) { return null; }
+  const now = Date.now();
+  if (!rec || String(rec.email || "").toLowerCase() !== cleanEmail || now > Number(rec.expiresAt || 0) || now > Number(rec.maxExpiresAt || 0)) {
+    props.deleteProperty("SESS_" + cleanToken);
+    return null;
+  }
+
+  // Kiểm tra tài khoản vẫn đang active trên sheet Users (thu hồi tức thì nếu Admin khóa/xóa)
+  const users = getSheetRowsAsObjects(ss, "Users");
+  const matched = users.find(u =>
+    String(u.email || "").trim().toLowerCase() === cleanEmail &&
+    String(u.active).toUpperCase() !== "FALSE" &&
+    !String(u.deleted_at || "").trim()
+  );
+  if (!matched) {
+    props.deleteProperty("SESS_" + cleanToken);
+    return null;
+  }
+
+  // Gia hạn Sliding Session (thêm 24h tính từ lần thao tác gần nhất, không vượt trần 7 ngày)
+  const nextExp = Math.min(Number(rec.maxExpiresAt), now + SESSION_IDLE_TTL_MS);
+  if (now - Number(rec.updatedAt || 0) > 5 * 60 * 1000) {
+    rec.updatedAt = now;
+    rec.expiresAt = nextExp;
+    rec.role = String(matched.role || rec.role || "USER").toUpperCase();
+    rec.name = matched.name || rec.name;
+    props.setProperty("SESS_" + cleanToken, JSON.stringify(rec));
+  }
+
+  return {
+    user: {
+      email: cleanEmail,
+      name: matched.name || rec.name || "Nhân sự Omni",
+      role: String(matched.role || rec.role || "USER").toUpperCase()
+    },
+    expires_at: nextExp,
+    max_expires_at: Number(rec.maxExpiresAt)
+  };
+}
+
+function revokeSessionToken_(token) {
+  const cleanToken = String(token || "").trim();
+  if (!cleanToken) return;
+  PropertiesService.getScriptProperties().deleteProperty("SESS_" + cleanToken);
+}
+
+function getOrCreateCalendarToken_(email, rotate) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanEmail) return "";
+  const props = PropertiesService.getScriptProperties();
+  const existing = props.getProperty("CALEMAIL_" + cleanEmail);
+  if (existing && !rotate) return existing;
+  if (existing) props.deleteProperty("CALTOK_" + existing);
+  const nextTok = "cal_" + generateRandomToken_().slice(0, 32);
+  props.setProperty("CALEMAIL_" + cleanEmail, nextTok);
+  props.setProperty("CALTOK_" + nextTok, cleanEmail);
+  return nextTok;
+}
+
+function verifyCalendarToken_(ss, email, calToken) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanTok = String(calToken || "").trim();
+  if (!cleanEmail || !cleanTok) return null;
+  const props = PropertiesService.getScriptProperties();
+  const mappedEmail = props.getProperty("CALTOK_" + cleanTok);
+  if (!mappedEmail || mappedEmail !== cleanEmail) return null;
+  const users = getSheetRowsAsObjects(ss, "Users");
+  const matched = users.find(u =>
+    String(u.email || "").trim().toLowerCase() === cleanEmail &&
+    String(u.active).toUpperCase() !== "FALSE" &&
+    !String(u.deleted_at || "").trim()
+  );
+  if (!matched) return null;
+  return { email: cleanEmail, name: matched.name || "Nhân sự Omni", role: String(matched.role || "USER").toUpperCase() };
+}
+
 /**
- * GET request: Hỗ trợ `action=login` & `action=getData` (Bắt buộc đúng Email + PIN)
+ * GET request: Hỗ trợ `sendResetOtp`, `confirmResetPin` và `ics` (qua `cal_token` chỉ đọc).
+ * Tuyệt đối chặn `user_pin` trên URL GET theo DPIA NĐ 13/2023.
  */
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const action = String((e && e.parameter && e.parameter.action) || "getData");
     const userEmail = String((e && e.parameter && e.parameter.user_email) || "").trim().toLowerCase();
-    const userPin = String((e && e.parameter && e.parameter.user_pin) || "").trim();
+
+    if (e && e.parameter && e.parameter.user_pin) {
+      return resJSON({
+        success: false,
+        status: 403,
+        error: "403 Forbidden: user_pin trên URL GET đã bị vô hiệu hóa theo DPIA NĐ 13/2023. Vui lòng dùng POST Session Token."
+      });
+    }
 
     // ---------------- QUÊN MẬT KHẨU / GỬI & XÁC NHẬN OTP QUA EMAIL ----------------
     if (action === "sendResetOtp") {
@@ -638,40 +760,14 @@ function doGet(e) {
       }
     }
 
-    const verifiedUser = verifyUserCredentials(ss, userEmail, userPin);
-    if (!verifiedUser) {
-      return resJSON({
-        success: false,
-        status: 403,
-        error: "403 Forbidden: Email chưa được cấp quyền hoặc Mã PIN không chính xác."
-      });
-    }
-
-    if (action === "login") {
-      return resJSON({ success: true, user: verifiedUser });
-    }
-
-    if (action === "listUsers") {
-      if (verifiedUser.role !== "ADMIN") {
-        return resJSON({ success: false, status: 403, error: "Chỉ Admin mới có quyền xem danh sách tài khoản." });
-      }
-      purgeExpiredDeletedUsers(ss);
-      const allUsers = getSheetRowsAsObjects(ss, "Users").map(u => ({
-        email: String(u.email || "").trim().toLowerCase(),
-        name: u.name || "Nhân sự Omni",
-        role: String(u.role || "USER").toUpperCase(),
-        pin: String(u.pin || ""),
-        active: String(u.active).toUpperCase() !== "FALSE",
-        deleted_at: u.deleted_at || "",
-        purge_after: u.purge_after || ""
-      }));
-      return resJSON({ success: true, users: allUsers });
-    }
-
-    const userWorkspace = getOrCreateUserWorkspaceSpreadsheet(ss, userEmail, verifiedUser.name);
-    const userSs = userWorkspace.userSs;
-
     if (action === "ics") {
+      const calToken = String((e && e.parameter && e.parameter.cal_token) || "").trim();
+      const calUser = verifyCalendarToken_(ss, userEmail, calToken);
+      if (!calUser) {
+        return ContentService.createTextOutput("403 Forbidden: cal_token không hợp lệ hoặc đã bị thu hồi.").setMimeType(ContentService.MimeType.TEXT);
+      }
+      const userWorkspace = getOrCreateUserWorkspaceSpreadsheet(ss, userEmail, calUser.name);
+      const userSs = userWorkspace.userSs;
       const myMeetings = filterByOwner(getSheetRowsAsObjects(userSs, "Meetings"), userEmail);
       const myProjects = filterByOwner(getSheetRowsAsObjects(userSs, "Projects"), userEmail);
       const myTasks = filterByOwner(getSheetRowsAsObjects(userSs, "Tasks"), userEmail);
@@ -679,117 +775,98 @@ function doGet(e) {
       return ContentService.createTextOutput(icsBody).setMimeType(ContentService.MimeType.ICAL);
     }
 
-    if (action === "syncGoogleCalendar") {
-      const mergedMeetings = syncTwoWayGoogleCalendar(userSs, userEmail);
-      return resJSON({ success: true, meetings: mergedMeetings, message: "Đã đồng bộ lịch 2 chiều với Google Calendar!" });
-    }
-
-    if (action === "getExternalLeads") {
-      const sheetId = String(e.parameter.sheet_id || DEFAULT_EXTERNAL_LEADS_SHEET_ID).trim();
-      const gid = String(e.parameter.gid || DEFAULT_EXTERNAL_LEADS_GID).trim();
-      const targetSheet = openExternalLeadSheet_(sheetId, gid);
-      if (!targetSheet) return resJSON({ success: false, error: "Không mở được Google Sheet Leads (" + sheetId + ")." });
-      const values = targetSheet.getDataRange().getValues();
-      if (values.length < 2) return resJSON({ success: true, leads: [] });
-      const headers = values[0].map(h => String(h || "").trim());
-      const leads = [];
-      for (let r = 1; r < values.length; r++) {
-        const obj = {};
-        let hasData = false;
-        headers.forEach((h, cIdx) => {
-          if (!h) return;
-          const val = values[r][cIdx];
-          if (val !== "" && val !== null && val !== undefined) hasData = true;
-          obj[h] = val instanceof Date ? Utilities.formatDate(val, "Asia/Ho_Chi_Minh", "yyyy-MM-dd") : String(val || "");
-        });
-        if (hasData) leads.push(obj);
-      }
-      return resJSON({ success: true, leads: leads });
-    }
-
-    const ownMerchants = filterByOwner(getSheetRowsAsObjects(userSs, "Merchants"), userEmail).map(m => {
-      if (m.commercial_spec_json) {
-        try { m.commercial_spec = JSON.parse(m.commercial_spec_json); } catch (err) { m.commercial_spec = {}; }
-      }
-      return m;
+    return resJSON({
+      success: false,
+      status: 405,
+      error: "Endpoint GET đã đóng theo DPIA NĐ 13/2023. Vui lòng gọi POST với Session Token."
     });
-    const ownStakeholders = filterByOwner(getSheetRowsAsObjects(userSs, "Stakeholders"), userEmail);
-    const ownProjects = filterByOwner(getSheetRowsAsObjects(userSs, "Projects"), userEmail).map(p => {
-      p.is_blocked = String(p.is_blocked).toUpperCase() === "TRUE" || p.is_blocked === true;
-      p.is_archived = String(p.is_archived).toUpperCase() === "TRUE" || p.is_archived === true;
-      p.progress = Number(p.progress || 0);
-      if (p.notes_json) {
-        try { p.notes = JSON.parse(p.notes_json); } catch (err) { p.notes = []; }
-      }
-      return p;
-    });
-    const ownTasks = filterByOwner(getSheetRowsAsObjects(userSs, "Tasks"), userEmail).map(t => {
-      t.is_overdue = String(t.is_overdue).toUpperCase() === "TRUE" || t.is_overdue === true;
-      if (t.subtasks_json) {
-        try { t.subtasks = JSON.parse(t.subtasks_json); } catch (err) { t.subtasks = []; }
-      }
-      return t;
-    });
-    const ownFolders = filterByOwner(getSheetRowsAsObjects(userSs, "Folders"), userEmail);
-
-    // Gộp chuỗi đối tác được chia sẻ trong team Omni (Shared_Chains trên Master Sheet)
-    const ownMerchantIds = {};
-    ownMerchants.forEach(m => { ownMerchantIds[m.id] = true; });
-    getSheetRowsAsObjects(ss, "Shared_Chains").forEach(sc => {
-      const scOwner = String(sc.owner_email || "").trim().toLowerCase();
-      const sharedList = String(sc.shared_with || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
-      const canView = scOwner !== userEmail && (sharedList.includes(userEmail) || verifiedUser.role === "ADMIN");
-      if (!canView || !sc.id || ownMerchantIds[sc.id]) return;
-      try {
-        const mObj = JSON.parse(sc.merchant_json || "{}");
-        if (mObj && mObj.id) {
-          mObj._shared = true;
-          mObj._shared_owner = scOwner;
-          ownMerchants.push(mObj);
-          ownMerchantIds[mObj.id] = true;
-          (JSON.parse(sc.projects_json || "[]") || []).forEach(p => { p._shared = true; ownProjects.push(p); });
-          (JSON.parse(sc.tasks_json || "[]") || []).forEach(t => { t._shared = true; ownTasks.push(t); });
-          (JSON.parse(sc.stakeholders_json || "[]") || []).forEach(s => { s._shared = true; ownStakeholders.push(s); });
-          (JSON.parse(sc.folders_json || "[]") || []).forEach(f => { f._shared = true; ownFolders.push(f); });
-        }
-      } catch (err) {}
-    });
-
-    const payload = {
-      success: true,
-      user: verifiedUser,
-      sheet_id: userWorkspace.sheetId,
-      merchants: ownMerchants,
-      stakeholders: ownStakeholders,
-      projects: ownProjects,
-      tasks: ownTasks,
-      meetings: filterByOwner(getSheetRowsAsObjects(userSs, "Meetings"), userEmail),
-      folders: ownFolders,
-      onboarding: filterByOwner(getSheetRowsAsObjects(userSs, "Onboarding"), userEmail).map(ob => {
-        ob.graduated = String(ob.graduated).toUpperCase() === "TRUE" || ob.graduated === true;
-        ob.total_steps = Number(ob.total_steps || 18);
-        ob.progress_rate = Number(ob.progress_rate || 0);
-        ob.completed_steps = Number(ob.completed_steps || 0);
-        if (ob.tasks_json) {
-          try { ob.tasks = JSON.parse(ob.tasks_json); } catch (err) { ob.tasks = []; }
-        }
-        if (ob.vetting_done_ids_json) {
-          try { ob.vetting_done_ids = JSON.parse(ob.vetting_done_ids_json); } catch (err) { ob.vetting_done_ids = []; }
-        }
-        if (ob.email_meta_json) {
-          try { ob.email_meta = JSON.parse(ob.email_meta_json); } catch (err) { ob.email_meta = {}; }
-        }
-        return ob;
-      }),
-      mcc_master: getSheetRowsAsObjects(ss, "MCC_Master"),
-      app_launcher: getCompanyAppLauncherConfig_(ss),
-      timestamp: new Date().toISOString()
-    };
-
-    return resJSON(payload);
   } catch (err) {
     return resJSON({ success: false, error: err.toString() });
   }
+}
+
+function buildGetDataPayload_(ss, userEmail, verifiedUser) {
+  const userWorkspace = getOrCreateUserWorkspaceSpreadsheet(ss, userEmail, verifiedUser.name);
+  const userSs = userWorkspace.userSs;
+
+  const ownMerchants = filterByOwner(getSheetRowsAsObjects(userSs, "Merchants"), userEmail).map(m => {
+    if (m.commercial_spec_json) {
+      try { m.commercial_spec = JSON.parse(m.commercial_spec_json); } catch (err) { m.commercial_spec = {}; }
+    }
+    return m;
+  });
+  const ownStakeholders = filterByOwner(getSheetRowsAsObjects(userSs, "Stakeholders"), userEmail);
+  const ownProjects = filterByOwner(getSheetRowsAsObjects(userSs, "Projects"), userEmail).map(p => {
+    p.is_blocked = String(p.is_blocked).toUpperCase() === "TRUE" || p.is_blocked === true;
+    p.is_archived = String(p.is_archived).toUpperCase() === "TRUE" || p.is_archived === true;
+    p.progress = Number(p.progress || 0);
+    if (p.notes_json) {
+      try { p.notes = JSON.parse(p.notes_json); } catch (err) { p.notes = []; }
+    }
+    return p;
+  });
+  const ownTasks = filterByOwner(getSheetRowsAsObjects(userSs, "Tasks"), userEmail).map(t => {
+    t.is_overdue = String(t.is_overdue).toUpperCase() === "TRUE" || t.is_overdue === true;
+    if (t.subtasks_json) {
+      try { t.subtasks = JSON.parse(t.subtasks_json); } catch (err) { t.subtasks = []; }
+    }
+    return t;
+  });
+  const ownFolders = filterByOwner(getSheetRowsAsObjects(userSs, "Folders"), userEmail);
+
+  const ownMerchantIds = {};
+  ownMerchants.forEach(m => { ownMerchantIds[m.id] = true; });
+  getSheetRowsAsObjects(ss, "Shared_Chains").forEach(sc => {
+    const scOwner = String(sc.owner_email || "").trim().toLowerCase();
+    const sharedList = String(sc.shared_with || "").toLowerCase().split(/[,;\s]+/).filter(Boolean);
+    const canView = scOwner !== userEmail && (sharedList.includes(userEmail) || verifiedUser.role === "ADMIN");
+    if (!canView || !sc.id || ownMerchantIds[sc.id]) return;
+    try {
+      const mObj = JSON.parse(sc.merchant_json || "{}");
+      if (mObj && mObj.id) {
+        mObj._shared = true;
+        mObj._shared_owner = scOwner;
+        ownMerchants.push(mObj);
+        ownMerchantIds[mObj.id] = true;
+        (JSON.parse(sc.projects_json || "[]") || []).forEach(p => { p._shared = true; ownProjects.push(p); });
+        (JSON.parse(sc.tasks_json || "[]") || []).forEach(t => { t._shared = true; ownTasks.push(t); });
+        (JSON.parse(sc.stakeholders_json || "[]") || []).forEach(s => { s._shared = true; ownStakeholders.push(s); });
+        (JSON.parse(sc.folders_json || "[]") || []).forEach(f => { f._shared = true; ownFolders.push(f); });
+      }
+    } catch (err) {}
+  });
+
+  return {
+    success: true,
+    user: verifiedUser,
+    sheet_id: userWorkspace.sheetId,
+    merchants: ownMerchants,
+    stakeholders: ownStakeholders,
+    projects: ownProjects,
+    tasks: ownTasks,
+    meetings: filterByOwner(getSheetRowsAsObjects(userSs, "Meetings"), userEmail),
+    folders: ownFolders,
+    onboarding: filterByOwner(getSheetRowsAsObjects(userSs, "Onboarding"), userEmail).map(ob => {
+      ob.graduated = String(ob.graduated).toUpperCase() === "TRUE" || ob.graduated === true;
+      ob.total_steps = Number(ob.total_steps || 18);
+      ob.progress_rate = Number(ob.progress_rate || 0);
+      ob.completed_steps = Number(ob.completed_steps || 0);
+      if (ob.tasks_json) {
+        try { ob.tasks = JSON.parse(ob.tasks_json); } catch (err) { ob.tasks = []; }
+      }
+      if (ob.vetting_done_ids_json) {
+        try { ob.vetting_done_ids = JSON.parse(ob.vetting_done_ids_json); } catch (err) { ob.vetting_done_ids = []; }
+      }
+      if (ob.email_meta_json) {
+        try { ob.email_meta = JSON.parse(ob.email_meta_json); } catch (err) { ob.email_meta = {}; }
+      }
+      return ob;
+    }),
+    mcc_master: getSheetRowsAsObjects(ss, "MCC_Master"),
+    app_launcher: getCompanyAppLauncherConfig_(ss),
+    cal_token: getOrCreateCalendarToken_(userEmail, false),
+    timestamp: new Date().toISOString()
+  };
 }
 
 /**
@@ -880,18 +957,118 @@ function doPost(e) {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const body = JSON.parse(e.postData.contents);
     const action = body.action;
-    const ownerEmail = String(body.owner_email || "").trim().toLowerCase();
-    const ownerPin = String(body.owner_pin || "").trim();
+    const ownerEmail = String(body.owner_email || body.user_email || "").trim().toLowerCase();
+    const ownerPin = String(body.owner_pin || body.user_pin || "").trim();
+    const sessionToken = String(body.session_token || "").trim();
 
-    const verifiedUser = verifyUserCredentials(ss, ownerEmail, ownerPin);
+    if (action === "LOGIN") {
+      const loginUser = verifyUserCredentials(ss, ownerEmail, ownerPin);
+      if (!loginUser) {
+        return resJSON({ success: false, status: 403, error: "Email chưa được cấp quyền hoặc Mã PIN không chính xác." });
+      }
+      const sess = issueSessionToken_(loginUser);
+      const calToken = getOrCreateCalendarToken_(loginUser.email, false);
+      return resJSON({
+        success: true,
+        user: loginUser,
+        session_token: sess.session_token,
+        expires_at: sess.expires_at,
+        max_expires_at: sess.max_expires_at,
+        cal_token: calToken
+      });
+    }
+
+    if (action === "LOGOUT") {
+      revokeSessionToken_(sessionToken);
+      return resJSON({ success: true });
+    }
+
+    let verifiedUser = null;
+    let sessionMeta = null;
+    if (sessionToken) {
+      sessionMeta = verifySessionToken_(ss, ownerEmail, sessionToken);
+      if (sessionMeta) verifiedUser = sessionMeta.user;
+    } else if (ownerPin) {
+      verifiedUser = verifyUserCredentials(ss, ownerEmail, ownerPin);
+    }
+
     if (!verifiedUser) {
-      return resJSON({ success: false, status: 403, error: "403 Forbidden: Email hoặc Mã PIN không hợp lệ." });
+      return resJSON({
+        success: false,
+        status: sessionToken ? 401 : 403,
+        error: sessionToken
+          ? "401 Unauthorized: Phiên đăng nhập đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại."
+          : "403 Forbidden: Email hoặc Session Token không hợp lệ."
+      });
     }
 
     const nowIso = new Date().toISOString();
 
+    if (action === "GET_DATA") {
+      const dataPayload = buildGetDataPayload_(ss, ownerEmail, verifiedUser);
+      if (sessionMeta) dataPayload.expires_at = sessionMeta.expires_at;
+      return resJSON(dataPayload);
+    }
+
+    if (action === "LIST_USERS") {
+      if (verifiedUser.role !== "ADMIN") {
+        return resJSON({ success: false, status: 403, error: "Chỉ Admin mới có quyền xem danh sách tài khoản." });
+      }
+      purgeExpiredDeletedUsers(ss);
+      const allUsers = getSheetRowsAsObjects(ss, "Users").map(u => ({
+        email: String(u.email || "").trim().toLowerCase(),
+        name: u.name || "Nhân sự Omni",
+        role: String(u.role || "USER").toUpperCase(),
+        active: String(u.active).toUpperCase() !== "FALSE",
+        deleted_at: u.deleted_at || "",
+        purge_after: u.purge_after || ""
+      }));
+      return resJSON({ success: true, users: allUsers });
+    }
+
+    if (action === "SYNC_GOOGLE_CALENDAR") {
+      const userWorkspace = getOrCreateUserWorkspaceSpreadsheet(ss, ownerEmail, verifiedUser.name);
+      const mergedMeetings = syncTwoWayGoogleCalendar(userWorkspace.userSs, ownerEmail);
+      return resJSON({ success: true, meetings: mergedMeetings, message: "Đã đồng bộ lịch 2 chiều với Google Calendar!" });
+    }
+
+    if (action === "GET_EXTERNAL_LEADS") {
+      const sheetId = String(body.sheet_id || DEFAULT_EXTERNAL_LEADS_SHEET_ID).trim();
+      const gid = String(body.gid || DEFAULT_EXTERNAL_LEADS_GID).trim();
+      if (body.sync_master !== false) {
+        try { syncNewLeadsFromV4MasterSheet_(sheetId, gid); } catch (syncErr) {}
+      }
+      const targetSheet = openExternalLeadSheet_(sheetId, gid);
+      if (!targetSheet) return resJSON({ success: false, error: "Không mở được Google Sheet Leads (" + sheetId + ")." });
+      const values = targetSheet.getDataRange().getValues();
+      if (values.length < 2) return resJSON({ success: true, leads: [] });
+      const headers = values[0].map(h => String(h || "").trim());
+      const leads = [];
+      for (let r = 1; r < values.length; r++) {
+        const obj = {};
+        let hasData = false;
+        headers.forEach((h, cIdx) => {
+          if (!h) return;
+          const val = values[r][cIdx];
+          if (val !== "" && val !== null && val !== undefined) hasData = true;
+          obj[h] = val instanceof Date ? Utilities.formatDate(val, "Asia/Ho_Chi_Minh", "yyyy-MM-dd") : String(val || "");
+        });
+        if (hasData) leads.push(obj);
+      }
+      return resJSON({ success: true, leads: leads });
+    }
+
+    if (action === "ROTATE_CALENDAR_TOKEN") {
+      const nextCalToken = getOrCreateCalendarToken_(ownerEmail, true);
+      return resJSON({ success: true, cal_token: nextCalToken });
+    }
+
     // Đổi Mã PIN cá nhân
     if (action === "CHANGE_PIN") {
+      const oldPin = String(body.old_pin || ownerPin || "").trim();
+      if (oldPin && !verifyUserCredentials(ss, ownerEmail, oldPin)) {
+        return resJSON({ success: false, message: "Mã PIN hiện tại không đúng." });
+      }
       const newPin = String(body.new_pin || "").trim();
       if (newPin.length < 4) return resJSON({ success: false, message: "Mã PIN mới phải từ 4 ký tự trở lên." });
       const users = getSheetRowsAsObjects(ss, "Users");
@@ -906,7 +1083,14 @@ function doPost(e) {
       }
       if (!updated) return resJSON({ success: false, message: "Không tìm thấy tài khoản." });
       writeUsersSheetRows(ss, users);
-      return resJSON({ success: true, message: "Đã cập nhật Mã PIN mới trên Google Sheets!" });
+      const nextSess = issueSessionToken_(verifiedUser);
+      revokeSessionToken_(sessionToken);
+      return resJSON({
+        success: true,
+        session_token: nextSess.session_token,
+        expires_at: nextSess.expires_at,
+        message: "Đã cập nhật Mã PIN mới trên Google Sheets!"
+      });
     }
 
     // Admin cấp / cập nhật tài khoản nhân sự Omni
@@ -1238,6 +1422,12 @@ function doPost(e) {
       const colUpdated = findHeaderColIndex_(headers, ["ngày cập nhật"]);
       const colContact = findHeaderColIndex_(headers, ["contact công khai", "contact"]);
       const colModel = findHeaderColIndex_(headers, ["giải pháp payoo", "giải pháp"]);
+      const colLegalRep = findHeaderColIndex_(headers, ["người đại diện pháp luật", "người đại diện"]);
+      const colMobile = findHeaderColIndex_(headers, ["sđt di động (mst)", "sđt di động"]);
+      const colLinkedin = findHeaderColIndex_(headers, ["linkedin"]);
+      const colCompetitor = findHeaderColIndex_(headers, ["đối thủ đang dùng", "đối thủ"]);
+      const colCompExpiry = findHeaderColIndex_(headers, ["hết hạn hđ đối thủ", "hết hạn hợp đồng đối thủ"]);
+      const colBnewsHook = findHeaderColIndex_(headers, ["cớ tiếp cận bnews", "cớ tiếp cận"]);
 
       const targetLeadId = String(deal.lead_id || "").trim().toLowerCase();
       const targetBrand = String(deal.brand || "").trim().toLowerCase();
@@ -1263,6 +1453,12 @@ function doPost(e) {
         if (colLegal >= 0 && deal.legal_name) targetSheet.getRange(matchedRowIdx, colLegal + 1).setValue(String(deal.legal_name));
         if (colMst >= 0 && deal.tax_code) targetSheet.getRange(matchedRowIdx, colMst + 1).setValue(String(deal.tax_code));
         if (colNote >= 0 && latestNote) targetSheet.getRange(matchedRowIdx, colNote + 1).setValue(latestNote);
+        if (colLegalRep >= 0 && deal.legal_rep) targetSheet.getRange(matchedRowIdx, colLegalRep + 1).setValue(String(deal.legal_rep));
+        if (colMobile >= 0 && deal.phone) targetSheet.getRange(matchedRowIdx, colMobile + 1).setValue(String(deal.phone));
+        if (colLinkedin >= 0 && deal.linkedin) targetSheet.getRange(matchedRowIdx, colLinkedin + 1).setValue(String(deal.linkedin));
+        if (colCompetitor >= 0 && deal.competitor !== undefined) targetSheet.getRange(matchedRowIdx, colCompetitor + 1).setValue(String(deal.competitor || ""));
+        if (colCompExpiry >= 0 && deal.competitor_expiry !== undefined) targetSheet.getRange(matchedRowIdx, colCompExpiry + 1).setValue(String(deal.competitor_expiry || ""));
+        if (colBnewsHook >= 0 && deal.bnews_hook !== undefined) targetSheet.getRange(matchedRowIdx, colBnewsHook + 1).setValue(String(deal.bnews_hook || ""));
         if (colUpdated >= 0) targetSheet.getRange(matchedRowIdx, colUpdated + 1).setValue(todayStr);
         return resJSON({ success: true, mode: "updated", row: matchedRowIdx, message: "Đã đồng bộ lên Google Sheet Leads!" });
       }
@@ -1279,6 +1475,12 @@ function doPost(e) {
         if (colNextAction >= 0) newRow[colNextAction] = deal.next_action || "";
         if (colNextDue >= 0) newRow[colNextDue] = deal.followup_date || "";
         if (colNote >= 0) newRow[colNote] = latestNote;
+        if (colLegalRep >= 0 && deal.legal_rep) newRow[colLegalRep] = deal.legal_rep;
+        if (colMobile >= 0 && deal.phone) newRow[colMobile] = deal.phone;
+        if (colLinkedin >= 0 && deal.linkedin) newRow[colLinkedin] = deal.linkedin;
+        if (colCompetitor >= 0 && deal.competitor) newRow[colCompetitor] = deal.competitor;
+        if (colCompExpiry >= 0 && deal.competitor_expiry) newRow[colCompExpiry] = deal.competitor_expiry;
+        if (colBnewsHook >= 0 && deal.bnews_hook) newRow[colBnewsHook] = deal.bnews_hook;
         if (colUpdated >= 0) newRow[colUpdated] = todayStr;
         targetSheet.appendRow(newRow);
         return resJSON({ success: true, mode: "appended", message: "Đã thêm thương vụ mới vào Google Sheet Leads!" });
@@ -1301,6 +1503,7 @@ function resJSON(data) {
 }
 
 function sendDailyDigestEmail() {
+  try { syncNewLeadsFromV4MasterSheet_(DEFAULT_EXTERNAL_LEADS_SHEET_ID, DEFAULT_EXTERNAL_LEADS_GID); } catch (syncErr) {}
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   const bryanEmail = PropertiesService.getScriptProperties().getProperty("DIGEST_OWNER_EMAIL") || Session.getActiveUser().getEmail() || "";
   if (!bryanEmail) return;
@@ -1737,8 +1940,84 @@ function checkAndSendUpcomingFcmPush() {
   }
 }
 
-const DEFAULT_EXTERNAL_LEADS_SHEET_ID = PropertiesService.getScriptProperties().getProperty("EXTERNAL_LEADS_SHEET_ID") || "";
-const DEFAULT_EXTERNAL_LEADS_GID = PropertiesService.getScriptProperties().getProperty("EXTERNAL_LEADS_GID") || "";
+const DEFAULT_EXTERNAL_LEADS_SHEET_ID = PropertiesService.getScriptProperties().getProperty("EXTERNAL_LEADS_SHEET_ID") || "1o6BRvJMCOA6HiOUu3LHOIjih64j0uRQxPAcIq96VR8Y";
+const DEFAULT_EXTERNAL_LEADS_GID = PropertiesService.getScriptProperties().getProperty("EXTERNAL_LEADS_GID") || "1276224044";
+const V4_MASTER_LEADS_SHEET_ID = PropertiesService.getScriptProperties().getProperty("V4_MASTER_LEADS_SHEET_ID") || "1abl6W4bJWifFcOW0CxzIFVObqd3q2dBT589qy5jneFQ";
+
+/**
+ * Copy cứng chỉ các Lead mới (chưa có theo Lead ID / MST / Thương hiệu)
+ * từ Sheet gốc Gemini V4.0 (chỉ đọc) sang AI Leads Weekly (1o6BRvJ...)
+ * để không bao giờ bị lệch dòng cột AA:AC như IMPORTRANGE.
+ */
+function syncNewLeadsFromV4MasterSheet_(destSheetId, destGid) {
+  const srcId = String(V4_MASTER_LEADS_SHEET_ID || "").trim();
+  const dstId = String(destSheetId || DEFAULT_EXTERNAL_LEADS_SHEET_ID || "").trim();
+  if (!srcId || !dstId || srcId === dstId) return { added: 0 };
+
+  const srcSs = SpreadsheetApp.openById(srcId);
+  const srcSheet = srcSs.getSheetByName("AI Leads Weekly") || srcSs.getSheets()[0];
+  const dstSheet = openExternalLeadSheet_(dstId, destGid || DEFAULT_EXTERNAL_LEADS_GID);
+  if (!srcSheet || !dstSheet) return { added: 0 };
+
+  const srcVals = srcSheet.getDataRange().getValues();
+  const dstVals = dstSheet.getDataRange().getValues();
+  if (srcVals.length < 2 || dstVals.length < 1) return { added: 0 };
+
+  const srcHeaders = srcVals[0].map(h => String(h || "").trim());
+  const dstHeaders = dstVals[0].map(h => String(h || "").trim());
+
+  const srcColId = findHeaderColIndex_(srcHeaders, ["lead id"]);
+  const srcColMst = findHeaderColIndex_(srcHeaders, ["mst", "mã số thuế"]);
+  const srcColBrand = findHeaderColIndex_(srcHeaders, ["thương hiệu", "brand", "chuỗi"]);
+
+  const dstColId = findHeaderColIndex_(dstHeaders, ["lead id"]);
+  const dstColMst = findHeaderColIndex_(dstHeaders, ["mst", "mã số thuế"]);
+  const dstColBrand = findHeaderColIndex_(dstHeaders, ["thương hiệu", "brand", "chuỗi"]);
+
+  const existingKeys = new Set();
+  for (let r = 1; r < dstVals.length; r++) {
+    const idVal = dstColId >= 0 ? String(dstVals[r][dstColId] || "").trim().toLowerCase() : "";
+    const mstVal = dstColMst >= 0 ? String(dstVals[r][dstColMst] || "").trim().toLowerCase() : "";
+    const brVal = dstColBrand >= 0 ? String(dstVals[r][dstColBrand] || "").trim().toLowerCase() : "";
+    if (idVal) existingKeys.add("id:" + idVal);
+    if (mstVal) existingKeys.add("mst:" + mstVal);
+    if (brVal) existingKeys.add("brand:" + brVal);
+  }
+
+  const srcHeaderMap = {};
+  srcHeaders.forEach((h, idx) => {
+    if (h) srcHeaderMap[h.toLowerCase()] = idx;
+  });
+
+  const rowsToAppend = [];
+  for (let r = 1; r < srcVals.length; r++) {
+    const row = srcVals[r];
+    const idVal = srcColId >= 0 ? String(row[srcColId] || "").trim().toLowerCase() : "";
+    const mstVal = srcColMst >= 0 ? String(row[srcColMst] || "").trim().toLowerCase() : "";
+    const brVal = srcColBrand >= 0 ? String(row[srcColBrand] || "").trim().toLowerCase() : "";
+    if (!idVal && !mstVal && !brVal) continue;
+    if ((idVal && existingKeys.has("id:" + idVal)) || (mstVal && existingKeys.has("mst:" + mstVal)) || (brVal && existingKeys.has("brand:" + brVal))) {
+      continue;
+    }
+
+    const newRow = new Array(dstHeaders.length).fill("");
+    dstHeaders.forEach((dh, dIdx) => {
+      const key = dh.toLowerCase();
+      if (key && srcHeaderMap[key] !== undefined) {
+        newRow[dIdx] = row[srcHeaderMap[key]];
+      }
+    });
+    rowsToAppend.push(newRow);
+    if (idVal) existingKeys.add("id:" + idVal);
+    if (mstVal) existingKeys.add("mst:" + mstVal);
+    if (brVal) existingKeys.add("brand:" + brVal);
+  }
+
+  if (rowsToAppend.length > 0) {
+    dstSheet.getRange(dstSheet.getLastRow() + 1, 1, rowsToAppend.length, dstHeaders.length).setValues(rowsToAppend);
+  }
+  return { added: rowsToAppend.length };
+}
 
 function openExternalLeadSheet_(sheetId, gid) {
   try {

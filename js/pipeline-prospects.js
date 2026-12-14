@@ -122,6 +122,13 @@ function buildNormalizedProspect(rawObj, fallbackIdx) {
   const score = Number.isNaN(rawScore) ? 0 : Math.min(100, Math.max(0, Math.round(rawScore)));
   const contactRaw = cleanProspectField(rawObj.contact_raw || rawObj["Contact công khai"]);
   const parsedContact = parseProspectContact(contactRaw);
+  const directMobileRaw = cleanProspectField(rawObj["SĐT di động (MST)"] || rawObj["SĐT di động"]);
+  const parsedDirectMobile = directMobileRaw ? parseProspectContact(directMobileRaw).mobile_phone || directMobileRaw : "";
+  const legalRep = cleanProspectField(rawObj.legal_rep || rawObj["Người đại diện pháp luật"] || rawObj["Người đại diện"]);
+  const linkedin = cleanProspectField(rawObj.linkedin || rawObj["LinkedIn"]);
+  const competitor = cleanProspectField(rawObj.competitor || rawObj["Đối thủ đang dùng"]);
+  const competitorExpiry = cleanProspectField(rawObj.competitor_expiry || rawObj["Hết hạn HĐ đối thủ"]);
+  const bnewsHook = cleanProspectField(rawObj.bnews_hook || rawObj["Cớ tiếp cận Bnews"]);
   const notes = cleanProspectField(rawObj.notes || rawObj["Ghi chú & giả thuyết"] || rawObj["Ghi chú"]);
   const sheetStage = cleanProspectField(rawObj.sheet_stage || rawObj["Deal Stage"]);
 
@@ -138,19 +145,24 @@ function buildNormalizedProspect(rawObj, fallbackIdx) {
     lead_id: leadId,
     brand,
     legal_name: legalName,
+    legal_rep: legalRep,
     tax_code: taxCode,
     address,
     industry,
     region,
     branches,
     website,
-    signal,
+    signal: bnewsHook || signal,
     solution,
     score,
     contact_raw: contactRaw,
-    mobile_phone: rawObj.mobile_phone || parsedContact.mobile_phone,
+    mobile_phone: rawObj.mobile_phone || parsedDirectMobile || parsedContact.mobile_phone,
     email: rawObj.email || parsedContact.email,
     hotline: rawObj.hotline || parsedContact.hotline,
+    linkedin,
+    competitor,
+    competitor_expiry: competitorExpiry,
+    bnews_hook: bnewsHook,
     opener_raw: "",
     notes,
     status,
