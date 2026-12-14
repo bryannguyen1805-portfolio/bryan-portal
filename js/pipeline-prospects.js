@@ -70,21 +70,41 @@ function extractOpenerFromNotes(notes, prospect) {
   if (rawNotes) {
     const m = rawNotes.match(/câu\s*mở\s*đầu\s*[:\-]\s*([^\n]+(?:\n(?!giả\s*thuyết\s*:|ghi\s*chú\s*:|nguồn\s*:|tín\s*hiệu\s*:)[^\n]+)*)/i);
     if (m && m[1] && m[1].trim()) {
-      return m[1].trim().replace(/^["'“”]+|["'“”]+$/g, "").trim();
+      const customOpener = m[1].trim().replace(/^["'“”]+|["'“”]+$/g, "").trim();
+      const hasAiNoise = /verified\s*:|\(đề\s*xuất\)|:d|\^\^/i.test(customOpener);
+      if (customOpener && !hasAiNoise) {
+        return customOpener;
+      }
     }
   }
   const brand = typeof formatCleanBrandName === "function"
     ? formatCleanBrandName(prospect && prospect.brand)
     : (String((prospect && prospect.brand) || "").trim() || "bên mình");
-  const solution = cleanProspectField(prospect && prospect.solution);
-  const signal = cleanProspectField(prospect && prospect.signal);
-  const hook = signal
-    ? `Em thấy bên ${brand} đang ${signal.charAt(0).toLowerCase() + signal.slice(1).replace(/\.$/, "")}`
-    : `Em thấy bên ${brand} đang mở rộng khá tốt`;
-  const solPart = solution
-    ? `Bên Payoo hiện có giải pháp ${solution} giúp tối ưu thanh toán & đối soát tập trung`
-    : `Bên Payoo hiện có giải pháp thanh toán & đối soát tự động cho chuỗi`;
-  return `Hi anh/chị, lại là em Trí bên Payoo đây :d . ${hook}. ${solPart}, không biết bên mình đã có phương án tối ưu chưa ạ? Nếu tiện em gửi anh/chị ít thông tin tham khảo nhé!`;
+  const legalRep = cleanProspectField(prospect && prospect.legal_rep);
+  const shortName = legalRep ? legalRep.split(/\s+/).slice(-1)[0] : "";
+  const greetingName = shortName ? `anh/chị ${shortName}` : "anh/chị";
+  const industryHay = [
+    prospect && prospect.industry,
+    prospect && prospect.brand,
+    prospect && prospect.solution,
+    prospect && prospect.signal
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  const intro = `Dạ em chào ${greetingName}, em là Trí bên Payoo (thuộc tập đoàn NTT DATA Nhật Bản).`;
+
+  if (/ngoại ngữ|anh ngữ|hoa ngữ|nhật ngữ|giáo dục|trung tâm|edtech|học viện|academy|english/i.test(industryHay)) {
+    return `${intro}\nEm thấy học phí các khóa bên ${brand} mình khá cao, nên muốn đề xuất phương án trả góp 0% tới 34 ngân hàng (kèm QR Global nếu có học viên quốc tế) giúp học viên dễ ra quyết định đăng ký hơn.\nKhông biết hiện tại bên mình đã có kênh trả góp này chưa, và bên đối tác thanh toán hiện tại hỗ trợ vận hành có ổn định/nhanh chóng không ạ? Nếu tiện em gửi anh/chị xem nhanh mô hình các trung tâm khác đang chạy nhé.`;
+  }
+
+  if (/f&b|nhà hàng|cà phê|coffee|trà sữa|ẩm thực|ăn uống|bánh|food|beverage/i.test(industryHay)) {
+    return `${intro}\nEm thấy chuỗi ${brand} mình lượng khách ra vào rất tốt, nên muốn giới thiệu giải pháp thanh toán tích hợp gọn trên 1 thiết bị SmartPOS (đủ thẻ, QR Global cho khách quốc tế) kết hợp các chương trình ưu đãi/e-voucher ngân hàng giúp quán kéo thêm khách giờ cao điểm và tăng giá trị hóa đơn.\nKhông biết hệ thống thanh toán tại quầy bên mình hiện tại dùng có ổn định vào giờ đông khách và được hỗ trợ kỹ thuật nhanh không ạ? Nếu tiện em xin phép gửi mô hình các chuỗi F&B bên em đang triển khai để anh/chị tham khảo thêm nhé.`;
+  }
+
+  if (/xe điện|xe máy|ô tô|nhạc cụ|gia dụng|điện máy|thể thao|xe đạp|golf|nội thất|bán lẻ/i.test(industryHay)) {
+    return `${intro}\nEm thấy các sản phẩm bên ${brand} mình có giá trị đơn hàng cao, nên muốn giới thiệu giải pháp trả góp 0% tới 34 ngân hàng kết hợp ưu đãi thẻ ngân hàng để giúp khách dễ chốt mua hơn ngay tại cửa hàng.\nKhông biết hiện tại bên mình đã triển khai trả góp đa ngân hàng chưa, và hệ thống thanh toán/hỗ trợ kỹ thuật bên mình đang dùng có ổn định không ạ? Nếu có dịp em xin phép gửi mô hình bên em để anh/chị tham khảo thêm nhé.`;
+  }
+
+  return `${intro}\nEm thấy chuỗi ${brand} mình đang mở rộng khá tốt, nên muốn kết nối giới thiệu giải pháp thanh toán đa phương thức (SmartPOS, Pay-by-Link, QR Global và trả góp 0% cho đơn giá trị cao) kèm chương trình ưu đãi ngân hàng để hỗ trợ tăng doanh số cho cửa hàng.\nKhông biết hệ thống thanh toán hiện tại bên mình vận hành có ổn định và được hỗ trợ kịp thời không ạ? Nếu có dịp em xin phép trao đổi nhanh 5–10 phút hoặc gửi anh/chị tham khảo thêm nhé.`;
 }
 
 function computeProspectPriority(p) {
